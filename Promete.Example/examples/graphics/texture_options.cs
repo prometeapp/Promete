@@ -21,8 +21,18 @@ public class Texture_options(
     private const string AsyncLoadPath = "assets/ichigo.png";
 
     private readonly List<Node> _asyncNodes = [];
+
+    /// <summary>
+    /// ストリームから読み込んだテクスチャ。追加と破棄はメインスレッドからだけ行うので、通常の List のまま使う。
+    /// </summary>
     private readonly List<Texture2D> _streamTextures = [];
+
     private readonly CancellationTokenSource _destroyCts = new();
+
+    /// <summary>
+    /// 読み込み中のテクスチャのタスク。結果の所有者 (コルーチンか OnDestroy) が決まるまで保持する。メインスレッドからだけ触る。
+    /// </summary>
+    private Task<Texture2D[]>? _pendingTextures;
 
     private Sprite _spinner = null!;
     private Text _status = null!;
@@ -59,6 +69,17 @@ public class Texture_options(
         _destroyed = true;
         _destroyCts.Cancel();
         ClearAsyncNodes();
+        ReleasePendingTextures();
+        _destroyCts.Dispose();
+    }
+
+    /// <summary>
+    /// テクスチャを破棄する。メインスレッドから呼ぶこと。
+    /// </summary>
+    private static void DisposeTextures(IEnumerable<Texture2D> textures)
+    {
+        foreach (var texture in textures)
+            texture.Dispose();
     }
 
     private void BuildFilterRow()
@@ -137,6 +158,9 @@ public class Texture_options(
     /// 読み込み中も、スピナーが回り続けることを確認できる。
     /// </summary>
     /// <remarks>
+    /// ストリームの読み込み (デコード) はスレッドプールで走るが、テクスチャの一覧への追加と破棄はメインスレッドで行う。
+    /// コルーチンは <see cref="CoroutineManager"/> が <c>App.Update</c> で回すので、ここから再開した後の処理はメインスレッドで動く。
+    /// 読み込み中にシーンを抜けた場合は、コルーチンが再開しないことがあるので、<see cref="OnDestroy"/> が後始末を引き受ける。
     /// ストリームの読み込みは AssetManager のキャッシュを通さず、毎回デコードします。
     /// そのため 64 回ぶんのデコードが実際に走り、読み込み中の時間が見えます。
     /// 同期の読み込み (BuildFilterRow) は AssetManager のキャッシュを使うので、こちらとは別に 1 回だけデコードされます。
@@ -154,6 +178,7 @@ public class Texture_options(
         var texturesTask = Task.WhenAll(
             Enumerable.Range(0, AsyncLoadCount).Select(_ => DecodeFromStreamAsync())
         );
+        _pendingTextures = texturesTask;
         var sheetTask = assets.LoadSpriteSheetAsync(
             "assets/icons.png",
             3,
@@ -168,9 +193,11 @@ public class Texture_options(
         if (_destroyed)
             yield break;
 
+        _pendingTextures = null;
         stopwatch.Stop();
         var textures = texturesTask.Result;
         var sheet = sheetTask.Result;
+        _streamTextures.AddRange(textures);
 
         for (var i = 0; i < textures.Length; i++)
         {
@@ -197,27 +224,40 @@ public class Texture_options(
     }
 
     /// <summary>
-    /// ストリームから読み込んだテクスチャを、AssetManager の外にあるものとして 1 つずつ作る。
-    /// 読み込み中にシーンを抜けた場合は、作った直後に破棄する。
+    /// ストリームから画像を 1 つ読み込み、作ったテクスチャを返す。スレッドプールで実行されるため、
+    /// <c>_streamTextures</c> への追加や破棄はここでは行わない (呼び出し元がメインスレッドで行う)。
     /// </summary>
     private async Task<Texture2D> DecodeFromStreamAsync()
     {
         await using var stream = assets.FileSystem.OpenRead(AsyncLoadPath);
-        var texture = await App.TextureFactory.LoadAsync(
+        return await App.TextureFactory.LoadAsync(
             stream,
             new TextureOptions(TextureFilterMode.Linear),
             _destroyCts.Token
         );
+    }
 
-        if (_destroyed)
-            texture.Dispose();
-        else
-            _streamTextures.Add(texture);
-        return texture;
+    /// <summary>
+    /// 読み込み中のテクスチャを、完了したらメインスレッドで破棄する。
+    /// 再開しないコルーチンの代わりに、ここで結果の所有権を引き受ける。
+    /// </summary>
+    private void ReleasePendingTextures()
+    {
+        if (_pendingTextures is not { } pending)
+            return;
+
+        _pendingTextures = null;
+        pending.ContinueWith(
+            (Task<Texture2D[]> t) => App.NextFrame(() => DisposeTextures(t.Result)),
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnRanToCompletion,
+            TaskScheduler.Default
+        );
     }
 
     /// <summary>
     /// 非同期の読み込みで追加したノードを外し、ストリームから作ったテクスチャを破棄する。
+    /// メインスレッドからだけ呼ぶこと (コルーチンと OnDestroy)。
     /// AssetManager のテクスチャは、ここでは破棄しない (シーンのスコープで AssetManager が解放する)。
     /// </summary>
     private void ClearAsyncNodes()
@@ -226,8 +266,7 @@ public class Texture_options(
             node.Destroy();
         _asyncNodes.Clear();
 
-        foreach (var texture in _streamTextures)
-            texture.Dispose();
+        DisposeTextures(_streamTextures);
         _streamTextures.Clear();
     }
 }
