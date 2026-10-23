@@ -203,8 +203,8 @@ public class Texture_options(
             .Where(t => t.IsCompletedSuccessfully)
             .Select(t => t.Result)
             .ToArray();
-        var sheet = sheetTask.Result;
         _streamTextures.AddRange(textures);
+        var sheet = sheetTask.Result;
 
         for (var i = 0; i < textures.Length; i++)
         {
