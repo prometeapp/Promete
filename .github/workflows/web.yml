@@ -70,6 +70,7 @@ jobs:
         leaked=$(find out-package \( -name 'Promete.Example.*.prmtpak' -o -name 'Promete.Example.promete-assets.json' \))
         test -z "$leaked" || { echo "::error::参照先の Promete.Example のアセットが publish に残っている: $leaked"; exit 1; }
 
-    # Web の MSBuild 統合テスト。wasm-tools のワークロードを入れたこの環境で回す
+    # Web の MSBuild 統合テスト。wasm-tools のワークロードを入れたこの環境で回す。
+    # Web_Publish_ShouldDeliverItsOwnAssets は AssetsBuildOutputLayoutTests にあるため、メソッド名でも拾う (test.yml 側で外している)
     - name: Test (MSBuild integration, Web)
-      run: dotnet test Promete.Test/Promete.Test.csproj --configuration Release --verbosity normal --filter "Category=MSBuild&FullyQualifiedName~AssetsBuildWebTests"
+      run: dotnet test Promete.Test/Promete.Test.csproj --configuration Release --verbosity normal --filter "Category=MSBuild&(FullyQualifiedName~AssetsBuildWebTests|FullyQualifiedName~Web_Publish_ShouldDeliverItsOwnAssets)"

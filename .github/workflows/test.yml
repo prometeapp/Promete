@@ -45,6 +45,7 @@ jobs:
       run: dotnet test Promete.Test/Promete.Test.csproj --no-build --verbosity normal --configuration Release --filter "Category!=MSBuild"
 
     # MSBuild の統合テスト (子プロセスで dotnet build / publish / pack を実行する)。
-    # Web の統合テストは wasm-tools のワークロードを前提にしないことを確かめていないので、web.yml で回す
+    # Web の統合テストは wasm-tools のワークロードを前提にしないことを確かめていないので、web.yml で回す。
+    # Web_Publish_ShouldDeliverItsOwnAssets は AssetsBuildWebTests ではなく AssetsBuildOutputLayoutTests にあるため、メソッド名でも外す
     - name: Test (MSBuild integration)
-      run: dotnet test Promete.Test/Promete.Test.csproj --no-build --verbosity normal --configuration Release --filter "Category=MSBuild&FullyQualifiedName!~AssetsBuildWebTests"
+      run: dotnet test Promete.Test/Promete.Test.csproj --no-build --verbosity normal --configuration Release --filter "Category=MSBuild&FullyQualifiedName!~AssetsBuildWebTests&FullyQualifiedName!~Web_Publish_ShouldDeliverItsOwnAssets"
