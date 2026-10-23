@@ -21,12 +21,15 @@ public class Texture_options(
     private const string AsyncLoadPath = "assets/ichigo.png";
 
     private readonly List<Node> _asyncNodes = [];
+    private readonly List<Texture2D> _streamTextures = [];
+    private readonly CancellationTokenSource _destroyCts = new();
 
     private Sprite _spinner = null!;
     private Text _status = null!;
     private Text _sheetStatus = null!;
     private int _frame;
     private bool _loading;
+    private bool _destroyed;
 
     public override void OnStart()
     {
@@ -53,6 +56,8 @@ public class Texture_options(
 
     public override void OnDestroy()
     {
+        _destroyed = true;
+        _destroyCts.Cancel();
         ClearAsyncNodes();
     }
 
@@ -128,12 +133,13 @@ public class Texture_options(
     }
 
     /// <summary>
-    /// 同じ画像を複数回と、スプライトシートを非同期に読み込む。
+    /// 同じ画像を 64 回、ストリームから非同期に読み込む。スプライトシートは AssetManager で非同期に読み込む。
     /// 読み込み中も、スピナーが回り続けることを確認できる。
     /// </summary>
     /// <remarks>
-    /// AssetManager は同じパスと同じオプションの読み込みを 1 つにまとめるので、同じ画像を 64 回読んでも実際に読むのは 1 回です。
-    /// 2 回目以降は、キャッシュされたテクスチャがすぐ返ります。
+    /// ストリームの読み込みは AssetManager のキャッシュを通さず、毎回デコードします。
+    /// そのため 64 回ぶんのデコードが実際に走り、読み込み中の時間が見えます。
+    /// 同期の読み込み (BuildFilterRow) は AssetManager のキャッシュを使うので、こちらとは別に 1 回だけデコードされます。
     /// </remarks>
     private IEnumerator LoadAsync()
     {
@@ -146,15 +152,7 @@ public class Texture_options(
         var stopwatch = Stopwatch.StartNew();
 
         var texturesTask = Task.WhenAll(
-            Enumerable
-                .Range(0, AsyncLoadCount)
-                .Select(_ =>
-                    assets.LoadTextureAsync(
-                        AsyncLoadPath,
-                        new TextureOptions(TextureFilterMode.Linear),
-                        AssetScope.Scene
-                    )
-                )
+            Enumerable.Range(0, AsyncLoadCount).Select(_ => DecodeFromStreamAsync())
         );
         var sheetTask = assets.LoadSpriteSheetAsync(
             "assets/icons.png",
@@ -166,6 +164,9 @@ public class Texture_options(
 
         yield return new WaitForTask(texturesTask);
         yield return new WaitForTask(sheetTask);
+
+        if (_destroyed)
+            yield break;
 
         stopwatch.Stop();
         var textures = texturesTask.Result;
@@ -196,12 +197,37 @@ public class Texture_options(
     }
 
     /// <summary>
-    /// 非同期の読み込みで追加したノードを外す。テクスチャは AssetManager が解放するので、ここでは破棄しない。
+    /// ストリームから読み込んだテクスチャを、AssetManager の外にあるものとして 1 つずつ作る。
+    /// 読み込み中にシーンを抜けた場合は、作った直後に破棄する。
+    /// </summary>
+    private async Task<Texture2D> DecodeFromStreamAsync()
+    {
+        await using var stream = assets.FileSystem.OpenRead(AsyncLoadPath);
+        var texture = await App.TextureFactory.LoadAsync(
+            stream,
+            new TextureOptions(TextureFilterMode.Linear),
+            _destroyCts.Token
+        );
+
+        if (_destroyed)
+            texture.Dispose();
+        else
+            _streamTextures.Add(texture);
+        return texture;
+    }
+
+    /// <summary>
+    /// 非同期の読み込みで追加したノードを外し、ストリームから作ったテクスチャを破棄する。
+    /// AssetManager のテクスチャは、ここでは破棄しない (シーンのスコープで AssetManager が解放する)。
     /// </summary>
     private void ClearAsyncNodes()
     {
         foreach (var node in _asyncNodes)
             node.Destroy();
         _asyncNodes.Clear();
+
+        foreach (var texture in _streamTextures)
+            texture.Dispose();
+        _streamTextures.Clear();
     }
 }
