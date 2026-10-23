@@ -359,7 +359,7 @@
         <Warning
             Condition="'$(_PrometeAssetsActive)' == 'true' and '$(PrometeAssetMode)' == 'Folder' and '$(_PrometeAssetEnvironment)' == 'Desktop'"
             Code="PROMETE1011"
-            Text="PrometeAssetMode=Folder のまま publish しました。Folder のマニフェストは開発機のパスを含むため publish には載せず、出力先では読めません。配布するには PrometeAssetMode=Package にしてください。"
+            Text="PrometeAssetMode=Folder のまま publish しました。Folder のマニフェストは開発機のパスを含むため publish には載せず、出力先では読めません。配布するには csproj で PrometeAssetMode を Package にしてください。"
         />
     </Target>
 

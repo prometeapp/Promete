@@ -189,7 +189,7 @@ Folder モードでは、マニフェストが元のファイルの場所を指�
 - **Package**: 出力先に `<AssemblyName>.<Package>.prmtpak` が置かれ、publish にも含まれます。
 - **埋め込み**: 出力先にはパッケージのファイルが無く、アセンブリの中に入ります。
 
-配布するときは、Package モードで publish してください。Folder モードのまま publish すると、警告 (PROMETE1011) が出ます。
+配布するときは、csproj で `PrometeAssetMode` を `Package` にしてから publish してください。Folder モードのまま publish すると、警告 (PROMETE1011) が出ます。
 
 :::note
 Package モードのアプリは、NativeAOT で publish しても、パッケージから読めます (Windows で確認済み)。`PublishAot` は csproj に書いてください。
@@ -774,7 +774,7 @@ var app = PrometeApp.Create()
 | PROMETE1007 | エラー | 宣言したファイルが見つからない | `Include` のパスと、ファイル名の綴りを確認してください |
 | PROMETE1008 | エラー | 大文字・小文字だけが違うパッケージ名がある (例: `Main` と既定の `main`) | 綴りを揃えてください。MSBuild はこれらを同じパッケージとして扱えず、片方のアセットが失われます |
 | PROMETE1010 | エラー | `PrometeAssetMode` が `Folder` / `Package` のどちらでもない | `Folder` か `Package` にしてください |
-| PROMETE1011 | 警告 | Folder モードのまま publish した | `PrometeAssetMode=Package` で publish してください。Folder のマニフェストは publish に含まれません |
+| PROMETE1011 | 警告 | Folder モードのまま publish した | csproj で `PrometeAssetMode` を `Package` にしてから publish してください (Release の既定は Package)。Folder のマニフェストは publish に含まれません |
 | PROMETE1012 | 警告 | ライブラリやテストプロジェクトに `PrometeAsset` がある (無視されます) | ゲームの実行プロジェクトで宣言してください。テストは `UseAssets(typeof(GameScene).Assembly)` を使います |
 | PROMETE1013 | 警告 | 古い Promete.Web を使っているので、`PrometeAsset` を処理しなかった | Promete.Web を 2.4 以降に更新してください。更新できないときは、`UseAssets(typeof(Program).Assembly, o => o.MountFolder("assets", "assets"))` で従来どおり読めます |
 | PROMETE1014 | エラー | 古い Promete.Web で `PrometeAssetMode=Package` を指定した | Promete.Web を 2.4 以降に更新するか、`Package` の指定を外してください |
