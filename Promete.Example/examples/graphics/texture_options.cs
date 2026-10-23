@@ -30,9 +30,9 @@ public class Texture_options(
     private readonly CancellationTokenSource _destroyCts = new();
 
     /// <summary>
-    /// 読み込み中のテクスチャのタスク。結果の所有者 (コルーチンか OnDestroy) が決まるまで保持する。メインスレッドからだけ触る。
+    /// 読み込み中のテクスチャのタスク (1 件ずつ)。結果の所有者 (コルーチンか OnDestroy) が決まるまで保持する。メインスレッドからだけ触る。
     /// </summary>
-    private Task<Texture2D[]>? _pendingTextures;
+    private Task<Texture2D>[]? _pendingTextures;
 
     private Sprite _spinner = null!;
     private Text _status = null!;
@@ -160,7 +160,9 @@ public class Texture_options(
     /// <remarks>
     /// ストリームの読み込み (デコード) はスレッドプールで走るが、テクスチャの一覧への追加と破棄はメインスレッドで行う。
     /// コルーチンは <see cref="CoroutineManager"/> が <c>App.Update</c> で回すので、ここから再開した後の処理はメインスレッドで動く。
-    /// 読み込み中にシーンを抜けた場合は、コルーチンが再開しないことがあるので、<see cref="OnDestroy"/> が後始末を引き受ける。
+    /// 64 個は個別のタスクとして保持する。1 件が失敗・キャンセルされても、他のタスクの結果は失われない。
+    /// 読み込み中にシーンを抜けた場合は、<see cref="OnDestroy"/> が各タスクに継続を付けて引き受ける。
+    /// 完了したものはメインスレッドで破棄され、キャンセル・失敗したものはテクスチャを持たないので何もしない。
     /// ストリームの読み込みは AssetManager のキャッシュを通さず、毎回デコードします。
     /// そのため 64 回ぶんのデコードが実際に走り、読み込み中の時間が見えます。
     /// 同期の読み込み (BuildFilterRow) は AssetManager のキャッシュを使うので、こちらとは別に 1 回だけデコードされます。
@@ -175,10 +177,11 @@ public class Texture_options(
         var startFrame = _frame;
         var stopwatch = Stopwatch.StartNew();
 
-        var texturesTask = Task.WhenAll(
-            Enumerable.Range(0, AsyncLoadCount).Select(_ => DecodeFromStreamAsync())
-        );
-        _pendingTextures = texturesTask;
+        var textureTasks = Enumerable
+            .Range(0, AsyncLoadCount)
+            .Select(_ => DecodeFromStreamAsync())
+            .ToArray();
+        _pendingTextures = textureTasks;
         var sheetTask = assets.LoadSpriteSheetAsync(
             "assets/icons.png",
             3,
@@ -187,7 +190,8 @@ public class Texture_options(
             AssetScope.Scene
         );
 
-        yield return new WaitForTask(texturesTask);
+        // WhenAll は全件が終わるまで待つ。WaitForTask はキャンセル・失敗でも待ち終わるので、結果は個別のタスクから取る。
+        yield return new WaitForTask(Task.WhenAll(textureTasks));
         yield return new WaitForTask(sheetTask);
 
         if (_destroyed)
@@ -195,7 +199,10 @@ public class Texture_options(
 
         _pendingTextures = null;
         stopwatch.Stop();
-        var textures = texturesTask.Result;
+        var textures = textureTasks
+            .Where(t => t.IsCompletedSuccessfully)
+            .Select(t => t.Result)
+            .ToArray();
         var sheet = sheetTask.Result;
         _streamTextures.AddRange(textures);
 
@@ -238,21 +245,29 @@ public class Texture_options(
     }
 
     /// <summary>
-    /// 読み込み中のテクスチャを、完了したらメインスレッドで破棄する。
-    /// 再開しないコルーチンの代わりに、ここで結果の所有権を引き受ける。
+    /// 読み込み中のテクスチャの所有権を OnDestroy が引き受ける。各タスクに継続を付け、
+    /// 成功したもの (RanToCompletion) だけ次のフレーム (メインスレッド) で破棄する。
+    /// キャンセル・失敗したものはテクスチャを作っていないので何もしない。
     /// </summary>
+    /// <remarks>
+    /// 継続はスレッドプールで走り、破棄は <c>App.NextFrame</c> でメインスレッドに回す。
+    /// コルーチンはこの後 <c>_destroyed</c> を見て <c>yield break</c> し、結果を一覧に入れない。そのため各テクスチャは 1 回だけ破棄される。
+    /// </remarks>
     private void ReleasePendingTextures()
     {
         if (_pendingTextures is not { } pending)
             return;
 
         _pendingTextures = null;
-        pending.ContinueWith(
-            (Task<Texture2D[]> t) => App.NextFrame(() => DisposeTextures(t.Result)),
-            CancellationToken.None,
-            TaskContinuationOptions.OnlyOnRanToCompletion,
-            TaskScheduler.Default
-        );
+        foreach (var task in pending)
+        {
+            task.ContinueWith(
+                t => App.NextFrame(() => t.Result.Dispose()),
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnRanToCompletion,
+                TaskScheduler.Default
+            );
+        }
     }
 
     /// <summary>
