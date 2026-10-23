@@ -169,7 +169,8 @@
                 >true</_PrometeAssetsActive
             >
 
-            <_PrometeAssetIntermediateDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(IntermediateOutputPath)'))</_PrometeAssetIntermediateDir>
+            <!-- IntermediateOutputPath は絶対パスのこともある (UseArtifactsOutput や BaseIntermediateOutputPath の指定)。文字列でつなぐと壊れるので NormalizeDirectory を使う -->
+            <_PrometeAssetIntermediateDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)'))</_PrometeAssetIntermediateDir>
             <_PrometeAssetFingerprint>$(_PrometeAssetIntermediateDir)$(AssemblyName).promete-assets.fingerprint</_PrometeAssetFingerprint>
             <_PrometeAssetDesktopManifest>$(_PrometeAssetIntermediateDir)$(AssemblyName)$(_PrometeAssetManifestSuffix)</_PrometeAssetDesktopManifest>
 

@@ -64,7 +64,8 @@
     <Target Name="_PrometeDefineAssets" DependsOnTargets="PrometeResolveAssets;PrometePackAssets">
         <!-- このファイルは SDK の targets より先に読み込まれるので、中間ディレクトリはターゲットの中で決める -->
         <PropertyGroup>
-            <_PrometeAssetDir>$(ProjectDir)$(IntermediateOutputPath)promete\</_PrometeAssetDir>
+            <!-- IntermediateOutputPath は絶対パスのこともある (UseArtifactsOutput や BaseIntermediateOutputPath の指定)。文字列でつなぐと壊れるので NormalizeDirectory を使う -->
+            <_PrometeAssetDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'promete'))</_PrometeAssetDir>
             <_PrometeAssetManifest>$(_PrometeAssetDir)$(PrometeWebAssetManifestName)</_PrometeAssetManifest>
         </PropertyGroup>
 
