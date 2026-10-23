@@ -92,25 +92,6 @@ public sealed class WritePrometeAssetManifest : Task
     }
 
     /// <summary>
-    /// 論理パスが序数で重複している最初のものを探します。
-    /// </summary>
-    /// <returns>重複している論理パス。重複が無ければ <see langword="null"/>。</returns>
-    private string? FindDuplicateLogicalPath()
-    {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var item in Assets)
-        {
-            var logical = item.GetMetadata("LogicalPath");
-            if (!seen.Add(logical))
-            {
-                return logical;
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>
     /// 文字列を JSON の文字列リテラルにします。<c>"</c>、<c>\</c>、0x20 未満の文字をエスケープします。
     /// </summary>
     /// <param name="value">エスケープする文字列。</param>
@@ -151,6 +132,25 @@ public sealed class WritePrometeAssetManifest : Task
     /// <returns>同じなら <see langword="true"/>。</returns>
     private static bool IsSameContent(string path, byte[] bytes) =>
         File.ReadAllBytes(path).SequenceEqual(bytes);
+
+    /// <summary>
+    /// 論理パスが序数で重複している最初のものを探します。
+    /// </summary>
+    /// <returns>重複している論理パス。重複が無ければ <see langword="null"/>。</returns>
+    private string? FindDuplicateLogicalPath()
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in Assets)
+        {
+            var logical = item.GetMetadata("LogicalPath");
+            if (!seen.Add(logical))
+            {
+                return logical;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// <see cref="Assets"/> から、論理パスの序数順に並べたマニフェストの UTF-8 (BOM なし) のバイト列を作ります。

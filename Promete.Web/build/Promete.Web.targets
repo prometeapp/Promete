@@ -56,13 +56,10 @@
     </PropertyGroup>
 
     <!--
-        アセットと、取得するアセットの一覧 (promete-assets.json)、既定の index.html / main.js を、静的 Web アセットとして登録する。
-        プロジェクトの外にあるファイルは Content からは拾われないので、DefineStaticWebAssets で直接登録する。
-    -->
-    <!--
         契約の item (PrometeAssetFile) から promete-assets.json を書き、アセットを静的 Web アセットとして登録する。
         PrometeResolveAssets (正規化) と PrometePackAssets (パッケージ) が終わってから行う。
         パッケージが無くても、空の一覧のマニフェストを必ず書く (promete.js と C# のローダーが読むため)。
+        プロジェクトの外にあるファイルは Content からは拾われないので、DefineStaticWebAssets で直接登録する。
     -->
     <Target Name="_PrometeDefineAssets" DependsOnTargets="PrometeResolveAssets;PrometePackAssets">
         <!-- このファイルは SDK の targets より先に読み込まれるので、中間ディレクトリはターゲットの中で決める -->

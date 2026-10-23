@@ -4,10 +4,9 @@
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <Nullable>Enable</Nullable>
         <LangVersion>14</LangVersion>
-        <NoWarn>CS1591</NoWarn>
-        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-        <!-- tasks/ の DLL はライブラリとして参照させないため、NU5100 (lib 以外のアセンブリ) を抑止する -->
+        <!-- NU5100: tasks/ の DLL は lib 以外に置くアセンブリで、ライブラリとして参照させないために抑止する -->
         <NoWarn>CS1591;NU5100</NoWarn>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
 
     <PropertyGroup>
