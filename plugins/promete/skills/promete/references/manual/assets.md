@@ -45,8 +45,10 @@ return app.Run<MainScene>();
 :::note
 `PrometeAsset` は、ビルドの種類によって次のどちらかの形で出力されます。どちらでも、ゲームのコードは同じです。
 
-- **Folder** (既定は Debug): 元のファイルをそのまま読みます。ファイルの中身を変えたときは、次に起動すると反映されます。
-- **Package** (既定は Debug 以外。Release など): ファイルを1つのパッケージにまとめます。配布に向いています。
+- **Folder**: 元のファイルをそのまま読みます。ファイルの中身を変えたときは、次に起動すると反映されます。
+- **Package**: ファイルを1つのパッケージにまとめます。配布に向いています。
+
+既定のモードは、デスクトップでは Debug が Folder、Debug 以外 (Release など) が Package です。Web では、Release でも Folder が既定です。
 
 詳しくは、次の「csproj でアセットを宣言する」を参照してください。
 :::
@@ -100,12 +102,12 @@ public class MainScene(AssetManager assets) : Scene
 
 | モード | 既定の構成 | 出力されるもの | 向いている場面 |
 | --- | --- | --- | --- |
-| `Folder` | Debug | マニフェスト (`<AssemblyName>.promete-assets.json`)。ファイルはコピーしません | 開発中 |
-| `Package` | Debug 以外 (Release など) | パッケージ (`<AssemblyName>.<Package>.prmtpak`)。読み取り専用の1つのファイル | 配布 |
+| `Folder` | デスクトップの Debug。Web は Release でも既定 | マニフェスト (`<AssemblyName>.promete-assets.json`)。ファイルはコピーしません | 開発中 |
+| `Package` | デスクトップの Debug 以外 (Release など) | パッケージ (`<AssemblyName>.<Package>.prmtpak`)。読み取り専用の1つのファイル | 配布 |
 
 Folder モードでは、マニフェストが元のファイルの場所を指すので、ファイルの中身を変えたら次の起動で反映されます。宣言するファイルを増やしたり減らしたりしたときは、ビルドし直してください。
 
-モードは csproj か、コマンドラインで指定できます。
+モードは csproj で指定します。
 
 ```xml title="MyPrometeGame.csproj"
 <PropertyGroup>
@@ -113,9 +115,11 @@ Folder モードでは、マニフェストが元のファイルの場所を指�
 </PropertyGroup>
 ```
 
-```sh
-dotnet publish -c Release -p:PrometeAssetMode=Package
-```
+デスクトップの Release は既定で Package なので、配布するだけなら `dotnet publish -c Release` で十分です。
+
+:::note
+`-p:PrometeAssetMode=Package` のようにコマンドラインで渡す方法は勧めません。コマンドラインの指定は、参照しているプロジェクト (テストやライブラリを含む) にも同じように伝わるためです。モードは、そのプロジェクトの csproj に書いてください。
+:::
 
 :::caution
 宣言していないファイルは、Folder モードでも読めません。`Exists` は `false` を返し、`OpenRead` は `FileNotFoundException` を発生させます。
