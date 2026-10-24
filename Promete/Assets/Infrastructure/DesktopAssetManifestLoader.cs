@@ -43,6 +43,10 @@ internal sealed class DesktopAssetManifestLoader : IAssetManifestLoader
     /// <exception cref="System.IO.FileNotFoundException">
     /// マニフェストやパッケージのファイル、埋め込みリソースが無い場合。メッセージにファイル名と、探した場所を含みます。
     /// </exception>
+    /// <exception cref="FormatException">
+    /// <see cref="PrometeAssetSourceAttribute.Key"/> が 64 文字の 16 進数でない場合。メッセージに鍵の値は含みません。
+    /// </exception>
+    /// <exception cref="ArgumentException">パッケージが暗号化されているのに鍵が無い場合 (<c>ParamName</c> は <c>key</c>)。</exception>
     /// <exception cref="NotSupportedException"><see cref="PrometeAssetSourceAttribute.Kind"/> を知らない場合。</exception>
     public IAssetSource CreateSource(Assembly assembly, PrometeAssetSourceAttribute attribute)
     {
@@ -60,14 +64,46 @@ internal sealed class DesktopAssetManifestLoader : IAssetManifestLoader
         return attribute.Kind switch
         {
             PrometeAssetSourceAttribute.KindManifest => CreateManifestSource(attribute.Location),
-            PrometeAssetSourceAttribute.KindPackage => CreatePackageSource(attribute.Location),
+            PrometeAssetSourceAttribute.KindPackage => CreatePackageSource(
+                attribute.Location,
+                ParseKey(assembly, attribute)
+            ),
             PrometeAssetSourceAttribute.KindEmbeddedPackage =>
-                PackageAssetSource.FromEmbeddedResource(assembly, attribute.Location),
+                PackageAssetSource.FromEmbeddedResource(
+                    assembly,
+                    attribute.Location,
+                    key: ParseKey(assembly, attribute)
+                ),
             _ => throw new NotSupportedException(
                 $"未対応の読み込み元の種類 '{attribute.Kind}' です ('{attribute.Location}')。"
                     + "新しい版の Promete でビルドされたアセンブリの可能性があります。"
             ),
         };
+    }
+
+    /// <summary>
+    /// 属性に書かれた鍵の文字列を <see cref="AssetPackageKey"/> にします。鍵が書かれていなければ <see langword="null"/> を返します。
+    /// </summary>
+    /// <param name="assembly">属性を持つアセンブリ (メッセージに名前を出す)。</param>
+    /// <param name="attribute">読み込み元の属性。</param>
+    /// <returns>鍵。書かれていなければ <see langword="null"/>。</returns>
+    /// <exception cref="FormatException">鍵が 64 文字の 16 進数でない場合。メッセージに鍵の値は含めません。</exception>
+    private static AssetPackageKey? ParseKey(
+        Assembly assembly,
+        PrometeAssetSourceAttribute attribute
+    )
+    {
+        if (attribute.Key is null)
+            return null;
+
+        if (!AssetPackageKey.TryParse(attribute.Key, out var key))
+        {
+            throw new FormatException(
+                $"アセンブリ '{assembly.GetName().Name}' の '{attribute.Location}' の鍵が正しくありません。ビルドし直してください。"
+            );
+        }
+
+        return key;
     }
 
     /// <summary>
@@ -96,9 +132,10 @@ internal sealed class DesktopAssetManifestLoader : IAssetManifestLoader
     /// 出力先のパッケージを開き、<see cref="PackageAssetSource"/> を作ります。
     /// </summary>
     /// <param name="location">出力先からの相対ファイル名。</param>
+    /// <param name="key">パッケージを復号する鍵。暗号化されていなければ <see langword="null"/>。</param>
     /// <returns>パッケージのソース。</returns>
     /// <exception cref="FileNotFoundException">パッケージが無い場合。</exception>
-    private PackageAssetSource CreatePackageSource(string location)
+    private PackageAssetSource CreatePackageSource(string location, AssetPackageKey? key)
     {
         var path = Path.Combine(BaseDirectory, location);
         if (!File.Exists(path))
@@ -109,6 +146,6 @@ internal sealed class DesktopAssetManifestLoader : IAssetManifestLoader
             );
         }
 
-        return new PackageAssetSource(path);
+        return new PackageAssetSource(path, key: key);
     }
 }
