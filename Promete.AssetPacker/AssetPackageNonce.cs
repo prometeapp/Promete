@@ -1,4 +1,7 @@
 using System;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Promete.AssetPacker;
 
@@ -25,6 +28,11 @@ namespace Promete.AssetPacker;
 internal static class AssetPackageNonce
 {
     /// <summary>
+    /// nonce の長さ (バイト)。
+    /// </summary>
+    private const int NonceLength = 12;
+
+    /// <summary>
     /// エントリの nonce を求めます。
     /// </summary>
     /// <param name="logicalPath">正規化した論理パス。</param>
@@ -34,7 +42,24 @@ internal static class AssetPackageNonce
     /// <exception cref="ArgumentNullException"><paramref name="logicalPath"/> または <paramref name="stored"/> が <see langword="null"/> の場合。</exception>
     public static byte[] ForEntry(string logicalPath, uint flags, byte[] stored)
     {
-        throw new NotImplementedException();
+        if (logicalPath is null)
+        {
+            throw new ArgumentNullException(nameof(logicalPath));
+        }
+
+        if (stored is null)
+        {
+            throw new ArgumentNullException(nameof(stored));
+        }
+
+        var path = Encoding.UTF8.GetBytes(logicalPath);
+        using var input = new MemoryStream();
+        AppendDomain(input, "promete-asset-entry");
+        AppendUInt32(input, (uint)path.Length);
+        Append(input, path);
+        AppendUInt32(input, flags);
+        Append(input, stored);
+        return HashPrefix(input);
     }
 
     /// <summary>
@@ -45,6 +70,62 @@ internal static class AssetPackageNonce
     /// <exception cref="ArgumentNullException"><paramref name="toc"/> が <see langword="null"/> の場合。</exception>
     public static byte[] ForToc(byte[] toc)
     {
-        throw new NotImplementedException();
+        if (toc is null)
+        {
+            throw new ArgumentNullException(nameof(toc));
+        }
+
+        using var input = new MemoryStream();
+        AppendDomain(input, "promete-asset-toc");
+        Append(input, toc);
+        return HashPrefix(input);
+    }
+
+    /// <summary>
+    /// ドメインを分ける文字列 (ASCII) と 0x00 を書き込みます。
+    /// </summary>
+    /// <param name="input">書き込み先。</param>
+    /// <param name="domain">ドメインを分ける文字列。</param>
+    private static void AppendDomain(MemoryStream input, string domain)
+    {
+        Append(input, Encoding.ASCII.GetBytes(domain));
+        input.WriteByte(0);
+    }
+
+    /// <summary>
+    /// 32 ビットの符号なし整数をリトルエンディアンの 4 バイトで書き込みます。
+    /// </summary>
+    /// <param name="input">書き込み先。</param>
+    /// <param name="value">書き込む値。</param>
+    private static void AppendUInt32(MemoryStream input, uint value)
+    {
+        input.WriteByte((byte)value);
+        input.WriteByte((byte)(value >> 8));
+        input.WriteByte((byte)(value >> 16));
+        input.WriteByte((byte)(value >> 24));
+    }
+
+    /// <summary>
+    /// バイト列をそのまま書き込みます。
+    /// </summary>
+    /// <param name="input">書き込み先。</param>
+    /// <param name="bytes">書き込むバイト列。</param>
+    private static void Append(MemoryStream input, byte[] bytes)
+    {
+        input.Write(bytes, 0, bytes.Length);
+    }
+
+    /// <summary>
+    /// 入力の SHA-256 を計算し、先頭 12 バイトを新しい配列で返します。
+    /// </summary>
+    /// <param name="input">ハッシュする入力。</param>
+    /// <returns>nonce (12 バイト)。</returns>
+    private static byte[] HashPrefix(MemoryStream input)
+    {
+        using var sha = SHA256.Create();
+        var digest = sha.ComputeHash(input.ToArray());
+        var nonce = new byte[NonceLength];
+        Array.Copy(digest, nonce, NonceLength);
+        return nonce;
     }
 }
