@@ -49,10 +49,16 @@ public sealed class PackageAssetSource : IAssetSource, IDisposable
     /// </summary>
     private const ulong MaxDeflateRatioSlack = 64;
 
+    /// <summary>
+    /// ChaCha20 で暗号化できる最大の長さ (カウンタが 32 ビットに収まる範囲)。
+    /// </summary>
+    private const ulong MaxCipherLength = ((ulong)uint.MaxValue + 1) * ChaCha20.BlockSize;
+
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     private readonly PackageStorage _storage;
     private readonly string _description;
+    private readonly byte[]? _key;
     private readonly PackageIndex _index;
     private int _disposed;
 
@@ -124,14 +130,18 @@ public sealed class PackageAssetSource : IAssetSource, IDisposable
         AssetPackageKey? key
     )
     {
-        // TODO(Assets Phase 5): key で目次とエントリを復号する (今は使わない)
-        _ = key;
         _storage = storage;
         _description = description;
+        _key = key?.Bytes;
 
         try
         {
-            _index = ReadIndex(storage, AssetPath.NormalizeDirectory(mountPoint));
+            _index = ReadIndex(
+                storage,
+                AssetPath.NormalizeDirectory(mountPoint),
+                _key,
+                description
+            );
         }
         catch (InvalidDataException e)
         {
@@ -231,7 +241,8 @@ public sealed class PackageAssetSource : IAssetSource, IDisposable
 
         if (!entry.IsCompressed)
         {
-            return new PackageEntryStream(AcquireStorage(), entry.Offset, entry.OriginalSize);
+            var raw = new PackageEntryStream(AcquireStorage(), entry.Offset, entry.OriginalSize);
+            return entry.Nonce is null ? raw : new DecryptingStream(raw, _key!, entry.Nonce);
         }
 
         return ReadCompressed(normalized, entry);
@@ -374,8 +385,16 @@ public sealed class PackageAssetSource : IAssetSource, IDisposable
     /// </summary>
     /// <param name="storage">パッケージのバイト列の読み出し元。</param>
     /// <param name="mountPoint">正規化済みの接頭辞。</param>
+    /// <param name="key">暗号化したパッケージを読むための鍵。暗号化していなければ <see langword="null"/> でよい。</param>
+    /// <param name="description">例外のメッセージに使う、パッケージの説明。</param>
     /// <returns>エントリの索引。</returns>
-    private static PackageIndex ReadIndex(PackageStorage storage, string mountPoint)
+    /// <exception cref="ArgumentException">目次かエントリが暗号化されているのに <paramref name="key"/> が <see langword="null"/> の場合。</exception>
+    private static PackageIndex ReadIndex(
+        PackageStorage storage,
+        string mountPoint,
+        byte[]? key,
+        string description
+    )
     {
         var length = (ulong)storage.Length;
         if (length < AssetPackageFormat.HeaderSize)
@@ -419,14 +438,15 @@ public sealed class PackageAssetSource : IAssetSource, IDisposable
         var flags = BinaryPrimitives.ReadUInt32LittleEndian(
             header.AsSpan(AssetPackageFormat.HeaderFlagsOffset)
         );
-        if ((flags & AssetPackageFormat.HeaderFlagTocEncrypted) != 0)
-        {
-            throw new NotSupportedException("目次が暗号化されています。暗号化は未対応です。");
-        }
-
-        if (flags != 0)
+        if ((flags & ~AssetPackageFormat.HeaderFlagTocEncrypted) != 0)
         {
             throw new NotSupportedException($"未知のヘッダのフラグ 0x{flags:X8} があります。");
+        }
+
+        var tocEncrypted = (flags & AssetPackageFormat.HeaderFlagTocEncrypted) != 0;
+        if (tocEncrypted && key is null)
+        {
+            throw CreateMissingKeyException(description);
         }
 
         var tocOffset = BinaryPrimitives.ReadUInt64LittleEndian(
@@ -448,8 +468,41 @@ public sealed class PackageAssetSource : IAssetSource, IDisposable
         var toc = new byte[(int)tocSize];
         storage.ReadExactlyAt((long)tocOffset, toc);
 
-        return ReadToc(storage, toc, headerSize, length, mountPoint);
+        if (!tocEncrypted)
+        {
+            return ReadToc(storage, toc, headerSize, length, mountPoint, key, description);
+        }
+
+        // 目次は、ヘッダの nonce で、カウンタ 0 から復号する
+        var tocNonce = header
+            .AsSpan(AssetPackageFormat.TocNonceOffset, AssetPackageFormat.NonceSize)
+            .ToArray();
+        new ChaCha20(key!, tocNonce).Transform(0, toc, 0, toc.Length);
+
+        // 鍵が違うと、復号した目次は意味を成さない (目次の検証で失敗する)
+        try
+        {
+            return ReadToc(storage, toc, headerSize, length, mountPoint, key, description);
+        }
+        catch (InvalidDataException e)
+        {
+            throw new InvalidDataException(
+                $"目次を読めません。鍵が違うか、パッケージが壊れています: {e.Message}",
+                e
+            );
+        }
     }
+
+    /// <summary>
+    /// 暗号化したパッケージを鍵なしで開こうとしたときの、引数の例外を作ります。
+    /// </summary>
+    /// <param name="description">パッケージの説明。</param>
+    /// <returns>引数名 <c>key</c> の <see cref="ArgumentException"/>。</returns>
+    private static ArgumentException CreateMissingKeyException(string description) =>
+        new(
+            $"アセットパッケージ {description} は暗号化されています。鍵を指定してください。",
+            "key"
+        );
 
     /// <summary>
     /// 目次を読んで検証し、エントリの索引を作ります。
@@ -459,13 +512,18 @@ public sealed class PackageAssetSource : IAssetSource, IDisposable
     /// <param name="headerSize">ヘッダの大きさ。データはこれより後ろにあること。</param>
     /// <param name="length">パッケージ全体の長さ。</param>
     /// <param name="mountPoint">正規化済みの接頭辞。</param>
+    /// <param name="cipherKey">暗号化したエントリを読むための鍵。暗号化していなければ <see langword="null"/> でよい。</param>
+    /// <param name="description">例外のメッセージに使う、パッケージの説明。</param>
     /// <returns>エントリの索引。</returns>
+    /// <exception cref="ArgumentException">暗号化したエントリがあるのに <paramref name="cipherKey"/> が <see langword="null"/> の場合。</exception>
     private static PackageIndex ReadToc(
         PackageStorage storage,
         byte[] toc,
         uint headerSize,
         ulong length,
-        string mountPoint
+        string mountPoint,
+        byte[]? cipherKey,
+        string description
     )
     {
         var position = 0;
@@ -494,20 +552,18 @@ public sealed class PackageAssetSource : IAssetSource, IDisposable
             var offset = ReadUInt64(toc, ref position);
             var storedSize = ReadUInt64(toc, ref position);
             var originalSize = ReadUInt64(toc, ref position);
-            Take(toc, ref position, AssetPackageFormat.NonceSize);
+            var nonceStart = Take(toc, ref position, AssetPackageFormat.NonceSize);
             var extraLength = ReadUInt16(toc, ref position);
 
             // 拡張領域は読み飛ばす (マイナーバージョンで足されたもの)
             Take(toc, ref position, extraLength);
 
-            if ((entryFlags & AssetPackageFormat.EntryFlagEncrypted) != 0)
-            {
-                throw new NotSupportedException(
-                    $"パス '{path}' のエントリは暗号化されています。暗号化は未対応です。"
-                );
-            }
-
-            if ((entryFlags & ~AssetPackageFormat.EntryFlagDeflate) != 0)
+            if (
+                (
+                    entryFlags
+                    & ~(AssetPackageFormat.EntryFlagDeflate | AssetPackageFormat.EntryFlagEncrypted)
+                ) != 0
+            )
             {
                 throw new NotSupportedException(
                     $"パス '{path}' のエントリに未知のフラグ 0x{entryFlags:X8} があります。"
@@ -515,10 +571,22 @@ public sealed class PackageAssetSource : IAssetSource, IDisposable
             }
 
             var compressed = (entryFlags & AssetPackageFormat.EntryFlagDeflate) != 0;
+            var encrypted = (entryFlags & AssetPackageFormat.EntryFlagEncrypted) != 0;
+            if (encrypted && cipherKey is null)
+            {
+                throw CreateMissingKeyException(description);
+            }
 
             if (offset < headerSize || offset > length || storedSize > length - offset)
             {
                 throw new InvalidDataException($"パス '{path}' のデータが範囲外です。");
+            }
+
+            if (encrypted && storedSize > MaxCipherLength)
+            {
+                throw new InvalidDataException(
+                    $"パス '{path}' の格納サイズ {storedSize} が、暗号化できる大きさを超えています。"
+                );
             }
 
             if (!compressed && storedSize != originalSize)
@@ -554,9 +622,12 @@ public sealed class PackageAssetSource : IAssetSource, IDisposable
                 throw new InvalidDataException($"パス '{key}' が重複しています。");
             }
 
+            var nonce = encrypted
+                ? toc.AsSpan(nonceStart, AssetPackageFormat.NonceSize).ToArray()
+                : null;
             entries.Add(
                 key,
-                new Entry((long)offset, (long)storedSize, (long)originalSize, compressed)
+                new Entry((long)offset, (long)storedSize, (long)originalSize, compressed, nonce)
             );
 
             // 大文字・小文字の不一致のヒントは、最初に入ったものを残す
@@ -669,12 +740,16 @@ public sealed class PackageAssetSource : IAssetSource, IDisposable
         var buffer = new byte[entry.OriginalSize];
         try
         {
+            // 圧縮してから暗号化しているので、復号してから展開する
             using var raw = new PackageEntryStream(
                 AcquireStorage(),
                 entry.Offset,
                 entry.StoredSize
             );
-            using var inflater = new DeflateStream(raw, CompressionMode.Decompress);
+            using Stream source = entry.Nonce is null
+                ? raw
+                : new DecryptingStream(raw, _key!, entry.Nonce);
+            using var inflater = new DeflateStream(source, CompressionMode.Decompress);
 
             var total = 0;
             while (total < buffer.Length)
@@ -752,7 +827,14 @@ public sealed class PackageAssetSource : IAssetSource, IDisposable
     /// <param name="StoredSize">格納しているバイト数。</param>
     /// <param name="OriginalSize">展開後のバイト数。</param>
     /// <param name="IsCompressed">データが Deflate で圧縮されているかどうか。</param>
-    private sealed record Entry(long Offset, long StoredSize, long OriginalSize, bool IsCompressed);
+    /// <param name="Nonce">暗号化しているエントリの nonce。暗号化していなければ <see langword="null"/>。</param>
+    private sealed record Entry(
+        long Offset,
+        long StoredSize,
+        long OriginalSize,
+        bool IsCompressed,
+        byte[]? Nonce
+    );
 
     /// <summary>
     /// 開くときに作る、エントリの索引です。
