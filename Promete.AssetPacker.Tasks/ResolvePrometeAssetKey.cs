@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Microsoft.Build.Framework;
 using Microsoft.Build.Utilities;
 
@@ -60,6 +61,76 @@ public sealed class ResolvePrometeAssetKey : Task
     /// <inheritdoc />
     public override bool Execute()
     {
-        throw new NotImplementedException();
+        if (!string.IsNullOrWhiteSpace(Key))
+        {
+            if (!AssetKeyFormat.TryParse(Key, out var fixedKey))
+            {
+                LogError(
+                    ErrorCodes.InvalidKey,
+                    "PrometeAssetKey は 64 文字の 16 進数 (32 バイト) にしてください。"
+                );
+                return false;
+            }
+
+            Apply(fixedKey, isFixed: true, generated: false);
+            return true;
+        }
+
+        try
+        {
+            if (TryReadSavedKey(out var savedKey))
+            {
+                Apply(savedKey, isFixed: false, generated: false);
+                return true;
+            }
+
+            var key = AssetKeyFormat.Generate();
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(KeyFile)));
+            File.WriteAllText(KeyFile, AssetKeyFormat.ToHex(key));
+            Apply(key, isFixed: false, generated: true);
+            return true;
+        }
+        catch (Exception ex)
+            when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
+        {
+            LogError(
+                ErrorCodes.KeyFileFailed,
+                $"自動生成の鍵を '{KeyFile}' に読み書きできません: {ex.Message}"
+            );
+            return false;
+        }
     }
+
+    /// <summary>
+    /// 保存済みの自動生成の鍵を読みます。ファイルが無い、または鍵として読めなければ <see langword="false"/> を返します。
+    /// </summary>
+    /// <param name="key">読めた鍵 (32 バイト)。読めなかった場合は空の配列。</param>
+    /// <returns>鍵を読めたら <see langword="true"/>。</returns>
+    private bool TryReadSavedKey(out byte[] key)
+    {
+        key = new byte[0];
+        return File.Exists(KeyFile) && AssetKeyFormat.TryParse(File.ReadAllText(KeyFile), out key);
+    }
+
+    /// <summary>
+    /// 決まった鍵を出力のプロパティに設定します。鍵そのものはログに出さず、指紋だけを残します。
+    /// </summary>
+    /// <param name="key">決まった鍵 (32 バイト)。</param>
+    /// <param name="isFixed">固定の鍵 (<see cref="Key"/>) なら <see langword="true"/>。</param>
+    /// <param name="generated">この実行で新しく生成したなら <see langword="true"/>。</param>
+    private void Apply(byte[] key, bool isFixed, bool generated)
+    {
+        ResolvedKey = AssetKeyFormat.ToHex(key);
+        KeyFingerprint = AssetKeyFormat.ComputeFingerprint(key);
+        IsFixed = isFixed;
+        Generated = generated;
+    }
+
+    /// <summary>
+    /// エラーを報告します。メッセージは書式として扱われないように <c>{0}</c> の引数で渡します。
+    /// </summary>
+    /// <param name="code">エラーのコード。</param>
+    /// <param name="message">メッセージ。</param>
+    private void LogError(string code, string message) =>
+        Log.LogError(null, code, null, null, 0, 0, 0, 0, "{0}", message);
 }
