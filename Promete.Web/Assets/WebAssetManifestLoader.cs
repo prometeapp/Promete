@@ -48,6 +48,10 @@ internal sealed class WebAssetManifestLoader : IAssetManifestLoader
     /// デスクトップ向けにビルドされた属性の場合。メッセージで、Web の実行プロジェクトで <c>PrometeAsset</c> を宣言するよう案内します。
     /// </exception>
     /// <exception cref="FileNotFoundException">マニフェストやパッケージが仮想ファイルシステムに無い場合、埋め込みリソースが無い場合。</exception>
+    /// <exception cref="FormatException">
+    /// <see cref="PrometeAssetSourceAttribute.Key"/> が 64 文字の 16 進数でない場合。メッセージに鍵の値は含みません。
+    /// </exception>
+    /// <exception cref="ArgumentException">パッケージが暗号化されているのに鍵が無い場合 (<c>ParamName</c> は <c>key</c>)。</exception>
     /// <exception cref="NotSupportedException"><see cref="PrometeAssetSourceAttribute.Kind"/> を知らない場合。</exception>
     public IAssetSource CreateSource(Assembly assembly, PrometeAssetSourceAttribute attribute)
     {
@@ -66,16 +70,47 @@ internal sealed class WebAssetManifestLoader : IAssetManifestLoader
         return attribute.Kind switch
         {
             PrometeAssetSourceAttribute.KindManifest => CreateManifestSource(attribute.Location),
-            PrometeAssetSourceAttribute.KindPackage => CreatePackageSource(attribute.Location),
+            PrometeAssetSourceAttribute.KindPackage => CreatePackageSource(
+                attribute.Location,
+                ParseKey(assembly, attribute)
+            ),
             PrometeAssetSourceAttribute.KindEmbeddedPackage => CreateEmbeddedPackageSource(
                 assembly,
-                attribute.Location
+                attribute.Location,
+                ParseKey(assembly, attribute)
             ),
             _ => throw new NotSupportedException(
                 $"未対応の読み込み元の種類 '{attribute.Kind}' です ('{attribute.Location}')。"
                     + "新しい版の Promete でビルドされたアセンブリの可能性があります。"
             ),
         };
+    }
+
+    /// <summary>
+    /// 属性に書かれた鍵の文字列を <see cref="AssetPackageKey"/> にします。鍵が書かれていなければ <see langword="null"/> を返します。
+    /// </summary>
+    /// <param name="assembly">属性を持つアセンブリ (メッセージに名前を出す)。</param>
+    /// <param name="attribute">読み込み元の属性。</param>
+    /// <returns>鍵。書かれていなければ <see langword="null"/>。</returns>
+    /// <exception cref="FormatException">鍵が 64 文字の 16 進数でない場合。メッセージに鍵の値は含めません。</exception>
+    private static AssetPackageKey? ParseKey(
+        Assembly assembly,
+        PrometeAssetSourceAttribute attribute
+    )
+    {
+        if (attribute.Key is null)
+        {
+            return null;
+        }
+
+        if (!AssetPackageKey.TryParse(attribute.Key, out var key))
+        {
+            throw new FormatException(
+                $"アセンブリ '{assembly.GetName().Name}' の '{attribute.Location}' の鍵が正しくありません。ビルドし直してください。"
+            );
+        }
+
+        return key;
     }
 
     /// <summary>
@@ -120,9 +155,10 @@ internal sealed class WebAssetManifestLoader : IAssetManifestLoader
     /// 仮想ファイルシステムに置かれたパッケージを開き、<see cref="WebPackageAssetSource"/> で包みます。
     /// </summary>
     /// <param name="location">ルートからのパッケージのファイル名。</param>
+    /// <param name="key">パッケージを復号する鍵。暗号化されていなければ <see langword="null"/>。</param>
     /// <returns>パッケージのソース。</returns>
     /// <exception cref="FileNotFoundException">パッケージが仮想ファイルシステムに無い場合。</exception>
-    private WebPackageAssetSource CreatePackageSource(string location)
+    private WebPackageAssetSource CreatePackageSource(string location, AssetPackageKey? key)
     {
         var path = Path.Combine(RootDirectory, location);
         if (!File.Exists(path))
@@ -134,7 +170,7 @@ internal sealed class WebAssetManifestLoader : IAssetManifestLoader
         }
 
         return new WebPackageAssetSource(
-            new PackageAssetSource(path),
+            new PackageAssetSource(path, key: key),
             WebPackageFonts.GetFontDirectory(RootDirectory, location)
         );
     }
@@ -144,15 +180,17 @@ internal sealed class WebAssetManifestLoader : IAssetManifestLoader
     /// </summary>
     /// <param name="assembly">リソースを持つアセンブリ。</param>
     /// <param name="resourceName">埋め込みリソースの名前。</param>
+    /// <param name="key">パッケージを復号する鍵。暗号化されていなければ <see langword="null"/>。</param>
     /// <returns>パッケージのソース。</returns>
     /// <exception cref="FileNotFoundException">埋め込みリソースが無い場合。</exception>
     private WebPackageAssetSource CreateEmbeddedPackageSource(
         Assembly assembly,
-        string resourceName
+        string resourceName,
+        AssetPackageKey? key
     )
     {
         return new WebPackageAssetSource(
-            PackageAssetSource.FromEmbeddedResource(assembly, resourceName),
+            PackageAssetSource.FromEmbeddedResource(assembly, resourceName, key: key),
             WebPackageFonts.GetFontDirectory(RootDirectory, resourceName)
         );
     }

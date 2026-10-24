@@ -105,7 +105,28 @@ internal static class WebPackageFonts
     /// <exception cref="FormatException">属性の鍵が 64 文字の 16 進数でない場合。メッセージにアセンブリ名を含み、鍵そのものは含みません。</exception>
     public static AssetPackageKey? FindKey(Assembly assembly, string kind, string location)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(assembly);
+        ArgumentNullException.ThrowIfNull(kind);
+        ArgumentNullException.ThrowIfNull(location);
+
+        var attribute = assembly
+            .GetCustomAttributes<PrometeAssetSourceAttribute>()
+            .FirstOrDefault(a =>
+                a.Kind == kind && string.Equals(a.Location, location, StringComparison.Ordinal)
+            );
+        if (attribute is null || attribute.Key is null)
+        {
+            return null;
+        }
+
+        if (!AssetPackageKey.TryParse(attribute.Key, out var key))
+        {
+            throw new FormatException(
+                $"アセンブリ '{assembly.GetName().Name}' の '{location}' の鍵が正しくありません。ビルドし直してください。"
+            );
+        }
+
+        return key;
     }
 
     /// <summary>
@@ -118,7 +139,13 @@ internal static class WebPackageFonts
     /// <exception cref="ArgumentNullException">引数が <see langword="null"/> の場合。</exception>
     public static string[] PreparePackage(Assembly assembly, string rootDirectory, string location)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(assembly);
+        ArgumentNullException.ThrowIfNull(rootDirectory);
+        ArgumentNullException.ThrowIfNull(location);
+
+        var key = FindKey(assembly, PrometeAssetSourceAttribute.KindPackage, location);
+        using var package = new PackageAssetSource(Path.Combine(rootDirectory, location), key: key);
+        return Extract(package, GetFontDirectory(rootDirectory, location));
     }
 
     /// <summary>
@@ -135,7 +162,17 @@ internal static class WebPackageFonts
         string resourceName
     )
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(assembly);
+        ArgumentNullException.ThrowIfNull(rootDirectory);
+        ArgumentNullException.ThrowIfNull(resourceName);
+
+        var key = FindKey(assembly, PrometeAssetSourceAttribute.KindEmbeddedPackage, resourceName);
+        using var package = PackageAssetSource.FromEmbeddedResource(
+            assembly,
+            resourceName,
+            key: key
+        );
+        return Extract(package, GetFontDirectory(rootDirectory, resourceName));
     }
 
     /// <summary>
