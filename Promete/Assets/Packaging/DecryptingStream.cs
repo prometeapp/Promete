@@ -1,5 +1,7 @@
 using System;
+using System.Buffers;
 using System.IO;
+using System.Threading;
 
 namespace Promete.Assets.Packaging;
 
@@ -21,56 +23,123 @@ namespace Promete.Assets.Packaging;
 /// </remarks>
 internal sealed class DecryptingStream : Stream
 {
+    private readonly Stream _inner;
+    private readonly ChaCha20 _cipher;
+    private int _disposed;
+
     /// <summary>
     /// 内側のストリームを、鍵と nonce で復号しながら読むストリームを作ります。
     /// </summary>
     /// <param name="inner">暗号化されたバイト列を読む、読み取りと seek ができるストリーム。所有権はこのストリームに移ります。</param>
     /// <param name="key">鍵 (32 バイト)。</param>
     /// <param name="nonce">nonce (12 バイト)。</param>
-    /// <exception cref="ArgumentNullException">引数が <see langword="null"/> の場合。</exception>
+    /// <remarks>
+    /// 所有権は、<paramref name="inner"/> の検証を通った時点でこのストリームに移ります。それより後で失敗したとき
+    /// (鍵や nonce の長さが違う場合) は、<paramref name="inner"/> を閉じてから例外を投げます。
+    /// 引数が <see langword="null"/> の場合と、<paramref name="inner"/> が読み取りか seek をできない場合は、所有権を受け取る前の失敗なので、
+    /// <paramref name="inner"/> は閉じません (呼び出し側が閉じてください)。
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">引数が <see langword="null"/> の場合 (<paramref name="inner"/> は閉じない)。</exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="inner"/> が読み取りか seek をできない場合。<paramref name="key"/> または <paramref name="nonce"/> の長さが違う場合。
+    /// <paramref name="inner"/> が読み取りか seek をできない場合 (<paramref name="inner"/> は閉じない)。<paramref name="key"/> または <paramref name="nonce"/> の長さが違う場合 (<paramref name="inner"/> は閉じてから投げる)。
     /// </exception>
     public DecryptingStream(Stream inner, byte[] key, byte[] nonce)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(inner);
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(nonce);
+        if (!inner.CanRead || !inner.CanSeek)
+            throw new ArgumentException(
+                "読み取りと seek ができるストリームが必要です。",
+                nameof(inner)
+            );
+
+        // ここから所有権を受け取る。以降の失敗では inner を閉じてから投げる
+        try
+        {
+            _cipher = new ChaCha20(key, nonce);
+        }
+        catch
+        {
+            inner.Dispose();
+            throw;
+        }
+
+        _inner = inner;
     }
 
     /// <inheritdoc />
-    public override bool CanRead => throw new NotImplementedException();
+    public override bool CanRead => !IsDisposed;
 
     /// <inheritdoc />
-    public override bool CanSeek => throw new NotImplementedException();
+    public override bool CanSeek => !IsDisposed;
 
     /// <inheritdoc />
     public override bool CanWrite => false;
 
     /// <inheritdoc />
-    public override long Length => throw new NotImplementedException();
+    public override long Length
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return _inner.Length;
+        }
+    }
 
     /// <inheritdoc />
     public override long Position
     {
-        get => throw new NotImplementedException();
-        set => throw new NotImplementedException();
+        get
+        {
+            ThrowIfDisposed();
+            return _inner.Position;
+        }
+        set
+        {
+            ThrowIfDisposed();
+            _inner.Position = value;
+        }
     }
+
+    private bool IsDisposed => Volatile.Read(ref _disposed) != 0;
 
     /// <inheritdoc />
     public override int Read(byte[] buffer, int offset, int count)
     {
-        throw new NotImplementedException();
+        ThrowIfDisposed();
+
+        // 内側の位置が、そのまま鍵ストリームの位置になる
+        var position = _inner.Position;
+        var read = _inner.Read(buffer, offset, count);
+        _cipher.Transform(position, buffer, offset, read);
+        return read;
     }
 
     /// <inheritdoc />
     public override int Read(Span<byte> buffer)
     {
-        throw new NotImplementedException();
+        ThrowIfDisposed();
+
+        // Transform は byte[] を取るので、一時配列で復号してから渡す
+        var rented = ArrayPool<byte>.Shared.Rent(buffer.Length);
+        try
+        {
+            var read = Read(rented, 0, buffer.Length);
+            rented.AsSpan(0, read).CopyTo(buffer);
+            return read;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(rented);
+        }
     }
 
     /// <inheritdoc />
     public override long Seek(long offset, SeekOrigin origin)
     {
-        throw new NotImplementedException();
+        ThrowIfDisposed();
+        return _inner.Seek(offset, origin);
     }
 
     /// <inheritdoc />
@@ -91,7 +160,15 @@ internal sealed class DecryptingStream : Stream
     /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
-        // TODO(Assets Phase 5): 内側のストリームを 1 回だけ閉じる
+        // 内側のストリームを閉じるのは 1 回だけ
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            _inner.Dispose();
+
         base.Dispose(disposing);
     }
+
+    /// <summary>
+    /// 閉じられていたら <see cref="ObjectDisposedException"/> をスローします。
+    /// </summary>
+    private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(IsDisposed, this);
 }
