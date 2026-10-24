@@ -8,6 +8,8 @@
           - ターゲット: PrometeResolveAssets (検証と正規化。_PrometeResolvedAsset と _PrometeAssetPackageFile を作る)
                         PrometePackAssets (パッケージを作る)、PrometeWriteAssetManifest (マニフェストを作る)
           - item: PrometeAssetFile (メタデータ PrometeAssetKind = File / Package / EmbeddedPackage、LogicalPath、Location、PackageName)
+                  _PrometeAssetPackageFile のメタデータ Obfuscate (true / false) は Promete 内部。鍵は obj/ の $(AssemblyName).promete-assets.key
+                  (自動生成のときだけ作る。Web は鍵を使わず、属性で渡る)
 
         評価時の PropertyGroup では、SDK の props とプロジェクト本体で決まる値だけを使う。
         OutputType や IntermediateOutputPath は後から決まることがあるので、ターゲットの中で使う。
@@ -38,6 +40,11 @@
     />
     <UsingTask
         TaskName="Promete.AssetPacker.Tasks.PackPrometeAssets"
+        AssemblyFile="$(_PrometeAssetTasksAssembly)"
+        TaskFactory="$(_PrometeAssetTasksFactory)"
+    />
+    <UsingTask
+        TaskName="Promete.AssetPacker.Tasks.ResolvePrometeAssetKey"
         AssemblyFile="$(_PrometeAssetTasksAssembly)"
         TaskFactory="$(_PrometeAssetTasksFactory)"
     />
@@ -174,6 +181,9 @@
             <_PrometeAssetFingerprint>$(_PrometeAssetIntermediateDir)$(AssemblyName).promete-assets.fingerprint</_PrometeAssetFingerprint>
             <_PrometeAssetDesktopManifest>$(_PrometeAssetIntermediateDir)$(AssemblyName)$(_PrometeAssetManifestSuffix)</_PrometeAssetDesktopManifest>
 
+            <!-- 属性の内容 (名前付き引数を含む) の控え。鍵だけが変わったときに AssemblyInfo を作り直すために使う。鍵そのものは書かない -->
+            <_PrometeAssetAttributesFile>$(_PrometeAssetIntermediateDir)$(AssemblyName).promete-assets.attributes</_PrometeAssetAttributesFile>
+
             <!-- 属性に書くマニフェストの名前。デスクトップは出力先のファイル名、Web は Promete.Web が決める名前 -->
             <_PrometeAssetManifestLocation>$(AssemblyName)$(_PrometeAssetManifestSuffix)</_PrometeAssetManifestLocation>
             <_PrometeAssetManifestLocation Condition="'$(_PrometeAssetIsWeb)' == 'true'"
@@ -224,14 +234,15 @@
             ProjectDirectory="$(MSBuildProjectDirectory)"
         >
             <Output TaskParameter="ResolvedAssets" ItemName="_PrometeResolvedAsset" />
+            <Output TaskParameter="ResolvedPackages" ItemName="_PrometeAssetPackageName" />
             <Output TaskParameter="PackerVersion" PropertyName="_PrometeAssetPackerVersion" />
         </ResolvePrometeAssets>
 
-        <!-- Package モードのパッケージの一覧。変換で作らず %(X.Identity) のバッチングで作る (変換は元のメタデータを引き継ぐため) -->
+        <!-- パッケージの一覧 (Task が作る。パッケージ名と Obfuscate)。変換で作らず %(X.Identity) のバッチングで作る (変換は元のメタデータを引き継ぐため) -->
         <ItemGroup Condition="'$(PrometeAssetMode)' == 'Package'">
-            <_PrometeAssetPackageName Include="@(_PrometeResolvedAsset->'%(Package)'->Distinct())" />
             <_PrometeAssetPackageFile Include="$(_PrometeAssetIntermediateDir)$(AssemblyName).%(_PrometeAssetPackageName.Identity)$(_PrometeAssetPackageExtension)">
                 <PackageName>%(_PrometeAssetPackageName.Identity)</PackageName>
+                <Obfuscate>%(_PrometeAssetPackageName.Obfuscate)</Obfuscate>
             </_PrometeAssetPackageFile>
         </ItemGroup>
 
@@ -253,13 +264,45 @@
             </PrometeAssetFile>
         </ItemGroup>
 
+        <!--
+            鍵。難読化するパッケージがあるときだけ決める。固定の鍵 (PrometeAssetKey) は obj/ に保存せず、
+            自動生成の鍵は obj/ に保存して使い回す (dotnet clean で消え、次のビルドで作り直される)。
+            鍵そのものは指紋やログに書かない。指紋には鍵の指紋 (key=) だけを書く。
+        -->
+        <PropertyGroup>
+            <_PrometeAssetKeyFile>$(_PrometeAssetIntermediateDir)$(AssemblyName).promete-assets.key</_PrometeAssetKeyFile>
+            <_PrometeAssetNeedsKey>false</_PrometeAssetNeedsKey>
+            <_PrometeAssetNeedsKey
+                Condition="'@(_PrometeAssetPackageFile->WithMetadataValue('Obfuscate', 'true'))' != ''"
+                >true</_PrometeAssetNeedsKey
+            >
+            <_PrometeAssetResolvedKey />
+            <_PrometeAssetKeyFingerprint />
+            <_PrometeAssetKeyIsFixed>false</_PrometeAssetKeyIsFixed>
+        </PropertyGroup>
+
+        <ResolvePrometeAssetKey
+            Condition="'$(_PrometeAssetNeedsKey)' == 'true'"
+            Key="$(PrometeAssetKey)"
+            KeyFile="$(_PrometeAssetKeyFile)"
+        >
+            <Output TaskParameter="ResolvedKey" PropertyName="_PrometeAssetResolvedKey" />
+            <Output TaskParameter="KeyFingerprint" PropertyName="_PrometeAssetKeyFingerprint" />
+            <Output TaskParameter="IsFixed" PropertyName="_PrometeAssetKeyIsFixed" />
+        </ResolvePrometeAssetKey>
+
+        <!-- 自動生成の鍵は obj/ に作るので、dotnet clean の対象にする -->
+        <ItemGroup Condition="'$(_PrometeAssetNeedsKey)' == 'true' and '$(_PrometeAssetKeyIsFixed)' != 'true'">
+            <FileWrites Include="$(_PrometeAssetKeyFile)" />
+        </ItemGroup>
+
         <!-- 指紋。内容が変わったときだけ書き換える。パッケージを作り直す判断に使う -->
         <ItemGroup>
             <_PrometeAssetFingerprintLine Include="@(_PrometeResolvedAsset->'%(LogicalPath)|%(Identity)|%(Package)|%(Compress)|%(Obfuscate)')" />
         </ItemGroup>
         <WriteLinesToFile
             File="$(_PrometeAssetFingerprint)"
-            Lines="packer=$(_PrometeAssetPackerVersion);mode=$(PrometeAssetMode);embed=$(PrometeAssetEmbed);environment=$(_PrometeAssetEnvironment);@(_PrometeAssetFingerprintLine)"
+            Lines="packer=$(_PrometeAssetPackerVersion);mode=$(PrometeAssetMode);embed=$(PrometeAssetEmbed);environment=$(_PrometeAssetEnvironment);key=$(_PrometeAssetKeyFingerprint);@(_PrometeAssetFingerprintLine)"
             Overwrite="true"
             WriteOnlyWhenDifferent="true"
         />
@@ -287,6 +330,10 @@
                 <_Parameter2>%(_PrometeAssetPackageFile.Filename)%(_PrometeAssetPackageFile.Extension)</_Parameter2>
                 <Environment>$(_PrometeAssetEnvironment)</Environment>
                 <Package>%(_PrometeAssetPackageFile.PackageName)</Package>
+                <!-- 空のメタデータは Key="" として書かれるので、難読化するパッケージだけに付ける -->
+                <Key Condition="'%(_PrometeAssetPackageFile.Obfuscate)' == 'true'"
+                    >$(_PrometeAssetResolvedKey)</Key
+                >
             </AssemblyAttribute>
         </ItemGroup>
         <ItemGroup Condition="'$(_PrometeAssetsActive)' == 'true' and '$(PrometeAssetMode)' == 'Package' and '$(PrometeAssetEmbed)' == 'true'">
@@ -295,8 +342,43 @@
                 <_Parameter2>%(_PrometeAssetPackageFile.Filename)%(_PrometeAssetPackageFile.Extension)</_Parameter2>
                 <Environment>$(_PrometeAssetEnvironment)</Environment>
                 <Package>%(_PrometeAssetPackageFile.PackageName)</Package>
+                <Key Condition="'%(_PrometeAssetPackageFile.Obfuscate)' == 'true'"
+                    >$(_PrometeAssetResolvedKey)</Key
+                >
             </AssemblyAttribute>
         </ItemGroup>
+
+        <!--
+            属性の内容の控え。SDK の AssemblyInfoInputs.cache は Identity と _Parameter1〜8 だけをハッシュするので、
+            名前付き引数 (Environment / Package / Key) が変わっても AssemblyInfo.cs が書き直されない。
+            この控えが変わったときだけ _PrometeInvalidateAssemblyInfo が AssemblyInfo.cs を消す。鍵そのものは書かない。
+        -->
+        <ItemGroup Condition="'$(_PrometeAssetsActive)' == 'true'">
+            <FileWrites Include="$(_PrometeAssetAttributesFile)" />
+        </ItemGroup>
+        <WriteLinesToFile
+            Condition="'$(_PrometeAssetsActive)' == 'true'"
+            File="$(_PrometeAssetAttributesFile)"
+            Lines="environment=$(_PrometeAssetEnvironment);key=$(_PrometeAssetKeyFingerprint);@(_PrometeAssetPackageFile->'%(PackageName)|%(Obfuscate)')"
+            Overwrite="true"
+            WriteOnlyWhenDifferent="true"
+        />
+    </Target>
+
+    <!--
+        鍵 (名前付き引数) だけが変わったときに AssemblyInfo.cs を作り直させる。
+        Condition は DependsOnTargets より前に評価されるので、_PrometeAssetsActive は _PrometeCheckAssets の結果を見る。
+        PrometeAsset が無いプロジェクトでは何もしない (入力が無いので毎回消してしまうのを防ぐ)。
+    -->
+    <Target
+        Name="_PrometeInvalidateAssemblyInfo"
+        BeforeTargets="CoreGenerateAssemblyInfo"
+        DependsOnTargets="_PrometeAddAssetAttributes"
+        Condition="'$(_PrometeAssetsActive)' == 'true' and '$(GeneratedAssemblyInfoFile)' != ''"
+        Inputs="$(_PrometeAssetAttributesFile)"
+        Outputs="$(GeneratedAssemblyInfoFile)"
+    >
+        <Delete Files="$(GeneratedAssemblyInfoFile)" />
     </Target>
 
     <!-- ビルドに組み込む。CoreCompile より前に、マニフェストとパッケージをそろえる (埋め込むパッケージがコンパイルの前に必要なため) -->
@@ -328,6 +410,7 @@
             OutputDirectory="$(_PrometeAssetIntermediateDir)"
             FileNamePrefix="$(AssemblyName)."
             FileExtension="$(_PrometeAssetPackageExtension)"
+            ObfuscationKey="$(_PrometeAssetResolvedKey)"
         />
     </Target>
 
