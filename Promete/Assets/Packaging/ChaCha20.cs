@@ -73,8 +73,9 @@ internal sealed class ChaCha20
     private long _cachedBlock = -1;
 
     /// <summary>
-    /// <see cref="ChaCha20"/> の新しいインスタンスを初期化します。鍵と nonce はコピーして保持します。
+    /// Initializes a new instance of the <see cref="ChaCha20"/> class.
     /// </summary>
+    /// <remarks>鍵と nonce はコピーして保持します。</remarks>
     /// <param name="key">鍵 (<see cref="KeySize"/> バイト)。</param>
     /// <param name="nonce">nonce (<see cref="NonceSize"/> バイト)。</param>
     /// <param name="initialCounter">ストリームの先頭のブロックのカウンタ。アセットパッケージでは常に 0 です (RFC 8439 のテストベクタは 1 を使います)。</param>
@@ -266,11 +267,9 @@ internal sealed class ChaCha20
             QuarterRound(x, 2, 7, 8, 13);
             QuarterRound(x, 3, 4, 9, 14);
         }
+
         // 元の状態を足してから、リトルエンディアンで並べる
-        unchecked
-        {
-            for (var i = 0; i < 16; i++)
-                WriteUInt32LittleEndian(_keyStream, i * 4, x[i] + _initialState[i]);
-        }
+        for (var i = 0; i < 16; i++)
+            WriteUInt32LittleEndian(_keyStream, i * 4, unchecked(x[i] + _initialState[i]));
     }
 }
