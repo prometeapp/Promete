@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
+using Promete.AssetPacker.Packaging;
 using Promete.Assets.Packaging;
 
 namespace Promete.AssetPacker;
@@ -78,6 +79,11 @@ public sealed class AssetPackageWriter
     >(StringComparer.Ordinal);
 
     /// <summary>
+    /// 難読化の鍵のコピー。<see langword="null"/> なら暗号化しません。
+    /// </summary>
+    private byte[]? _key;
+
+    /// <summary>
     /// 足したエントリの数を取得します。
     /// </summary>
     public int Count => _entries.Count;
@@ -92,8 +98,25 @@ public sealed class AssetPackageWriter
     /// <exception cref="ArgumentException">設定する配列の長さが 32 でない場合。</exception>
     public byte[]? ObfuscationKey
     {
-        get => throw new NotImplementedException();
-        set => throw new NotImplementedException();
+        get => _key is null ? null : (byte[])_key.Clone();
+        set
+        {
+            if (value is null)
+            {
+                _key = null;
+                return;
+            }
+
+            if (value.Length != ChaCha20.KeySize)
+            {
+                throw new ArgumentException(
+                    $"鍵の長さは {ChaCha20.KeySize} バイトである必要があります。",
+                    nameof(value)
+                );
+            }
+
+            _key = (byte[])value.Clone();
+        }
     }
 
     /// <summary>
@@ -232,25 +255,44 @@ public sealed class AssetPackageWriter
             var entry = _entries[key];
             var content = entry.Content ?? File.ReadAllBytes(entry.SourceFilePath!);
             var (stored, flags) = Encode(entry, content);
+            var nonce = new byte[AssetPackageFormat.NonceSize];
+            var data = stored;
+            if (_key is not null)
+            {
+                flags |= AssetPackageFormat.EntryFlagEncrypted;
+                nonce = AssetPackageNonce.ForEntry(entry.LogicalPath, flags, stored);
+                data = (byte[])stored.Clone();
+                Transform(_key, nonce, data);
+            }
 
             records.Add(
                 new TocRecord(
                     Encoding.UTF8.GetBytes(entry.LogicalPath),
                     flags,
                     (ulong)(output.Position - start),
-                    (ulong)stored.Length,
-                    (ulong)content.Length
+                    (ulong)data.Length,
+                    (ulong)content.Length,
+                    nonce
                 )
             );
-            output.Write(stored, 0, stored.Length);
+            output.Write(data, 0, data.Length);
         }
 
         var toc = BuildToc(records);
+        var tocNonce = new byte[AssetPackageFormat.NonceSize];
+        var headerFlags = 0u;
+        if (_key is not null)
+        {
+            tocNonce = AssetPackageNonce.ForToc(toc);
+            Transform(_key, tocNonce, toc);
+            headerFlags |= AssetPackageFormat.HeaderFlagTocEncrypted;
+        }
+
         var tocOffset = (ulong)(output.Position - start);
         output.Write(toc, 0, toc.Length);
         var end = output.Position;
 
-        var header = BuildHeader(tocOffset, (ulong)toc.Length);
+        var header = BuildHeader(tocOffset, (ulong)toc.Length, headerFlags, tocNonce);
         output.Position = start;
         output.Write(header, 0, header.Length);
         output.Position = end;
@@ -376,20 +418,25 @@ public sealed class AssetPackageWriter
             WriteUInt64(toc, position, record.OriginalSize);
             position += 8;
 
-            // nonce (12 バイト) は 0 のまま。extraLength も 0 のまま。
-            position += AssetPackageFormat.NonceSize + 2;
+            Array.Copy(record.Nonce, 0, toc, position, AssetPackageFormat.NonceSize);
+            position += AssetPackageFormat.NonceSize;
+
+            // extraLength は 0 のまま。
+            position += 2;
         }
 
         return toc;
     }
 
     /// <summary>
-    /// ヘッダのバイト列を組み立てます。暗号化はせず、予約の領域は 0 のままです。
+    /// ヘッダのバイト列を組み立てます。ヘッダ自体は暗号化せず、予約の領域は 0 のままです。
     /// </summary>
     /// <param name="tocOffset">目次の位置 (パッケージの先頭からの相対値)。</param>
     /// <param name="tocSize">目次の大きさ。</param>
+    /// <param name="flags">ヘッダのフラグ。</param>
+    /// <param name="tocNonce">目次の nonce (12 バイト)。暗号化しないときは 0。</param>
     /// <returns>ヘッダのバイト列 (<see cref="AssetPackageFormat.HeaderSize"/> バイト)。</returns>
-    private static byte[] BuildHeader(ulong tocOffset, ulong tocSize)
+    private static byte[] BuildHeader(ulong tocOffset, ulong tocSize, uint flags, byte[] tocNonce)
     {
         var header = new byte[AssetPackageFormat.HeaderSize];
         Array.Copy(AssetPackageFormat.GetMagic(), 0, header, AssetPackageFormat.MagicOffset, 8);
@@ -400,10 +447,28 @@ public sealed class AssetPackageWriter
             AssetPackageFormat.HeaderSizeOffset,
             (uint)AssetPackageFormat.HeaderSize
         );
-        WriteUInt32(header, AssetPackageFormat.HeaderFlagsOffset, 0);
+        WriteUInt32(header, AssetPackageFormat.HeaderFlagsOffset, flags);
         WriteUInt64(header, AssetPackageFormat.TocOffsetOffset, tocOffset);
         WriteUInt64(header, AssetPackageFormat.TocSizeOffset, tocSize);
+        Array.Copy(
+            tocNonce,
+            0,
+            header,
+            AssetPackageFormat.TocNonceOffset,
+            AssetPackageFormat.NonceSize
+        );
         return header;
+    }
+
+    /// <summary>
+    /// ChaCha20 でバイト列をその場で変換します (暗号化と復号は同じ操作)。カウンタは 0 から始めます。
+    /// </summary>
+    /// <param name="key">鍵 (32 バイト)。</param>
+    /// <param name="nonce">nonce (12 バイト)。</param>
+    /// <param name="data">変換するバイト列。その場で書き換えます。</param>
+    private static void Transform(byte[] key, byte[] nonce, byte[] data)
+    {
+        new ChaCha20(key, nonce).Transform(0, data, 0, data.Length);
     }
 
     /// <summary>
@@ -502,12 +567,14 @@ public sealed class AssetPackageWriter
         /// <param name="offset">データの位置 (パッケージの先頭からの相対値)。</param>
         /// <param name="storedSize">格納しているバイト数。</param>
         /// <param name="originalSize">元のバイト数。</param>
+        /// <param name="nonce">nonce (12 バイト)。暗号化しないときは 0。</param>
         public TocRecord(
             byte[] pathBytes,
             uint flags,
             ulong offset,
             ulong storedSize,
-            ulong originalSize
+            ulong originalSize,
+            byte[] nonce
         )
         {
             PathBytes = pathBytes;
@@ -515,7 +582,13 @@ public sealed class AssetPackageWriter
             Offset = offset;
             StoredSize = storedSize;
             OriginalSize = originalSize;
+            Nonce = nonce;
         }
+
+        /// <summary>
+        /// nonce (12 バイト) を取得します。
+        /// </summary>
+        public byte[] Nonce { get; }
 
         /// <summary>
         /// 論理パスの UTF-8 のバイト列を取得します。
