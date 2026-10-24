@@ -67,13 +67,14 @@ public static partial class PrometeWeb
     /// 仮想ファイルシステムのルートに置かれたアセットパッケージから、フォントを取り出します。
     /// <c>promete.js</c> のプリロードが、<c>Main</c> より前に呼びます。
     /// </summary>
+    /// <param name="assemblyName">パッケージの属性 (<see cref="Promete.Assets.PrometeAssetSourceAttribute"/>) を持つアセンブリの名前。鍵を探すのに使います。</param>
     /// <param name="location">パッケージのファイル名 (ルートからの相対パス)。</param>
     /// <returns>取り出したフォントのファイルの絶対パス。<c>promete.js</c> は、これをファミリー名として <c>FontFace</c> に登録します。</returns>
     [JSExport]
-    internal static string[] PreparePackageFonts(string location)
+    internal static string[] PreparePackageFonts(string assemblyName, string location)
     {
-        using var package = new PackageAssetSource(Path.Combine("/", location));
-        return WebPackageFonts.Extract(package, WebPackageFonts.GetFontDirectory("/", location));
+        var assembly = Assembly.Load(assemblyName);
+        return WebPackageFonts.PreparePackage(assembly, "/", location);
     }
 
     /// <summary>
@@ -87,11 +88,7 @@ public static partial class PrometeWeb
     internal static string[] PrepareEmbeddedPackageFonts(string assemblyName, string resourceName)
     {
         var assembly = Assembly.Load(assemblyName);
-        using var package = PackageAssetSource.FromEmbeddedResource(assembly, resourceName);
-        return WebPackageFonts.Extract(
-            package,
-            WebPackageFonts.GetFontDirectory("/", resourceName)
-        );
+        return WebPackageFonts.PrepareEmbeddedPackage(assembly, "/", resourceName);
     }
 
     [JSImport("startLoop", MainModule)]

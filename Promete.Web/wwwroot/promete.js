@@ -95,11 +95,11 @@ export function setTitle(title) {
  * promete-assets.json (version 1) に載ったアセットを起動前に用意し、C# の同期 API (Load(path)) から読めるよう仮想 FS に置く。
  * - file: 仮想 FS に置く。
  * - font: 仮想 FS に置き、FontFace にも登録する (ファミリー名は仮想 FS 上の絶対パス)。
- * - package: パッケージを仮想 FS のルートに置き、中のフォントを C# に取り出させて FontFace に登録する。
+ * - package: パッケージを仮想 FS のルートに置き、中のフォントを C# に取り出させて FontFace に登録する (鍵を探すため assembly を渡す)。
  * - embedded-package: 取得しない。アセンブリに埋め込まれたパッケージの中のフォントだけを取り出して登録する。
  * マニフェストそのものもルートに置く (C# のローダーが読む)。マニフェストが無ければ何もしない (古い Promete.Web)。
  * @param {object} fs 仮想ファイルシステム (runtime.Module.FS)。
- * @param {object} web Promete.Web の PrometeWeb の JSExport (PreparePackageFonts / PrepareEmbeddedPackageFonts)。
+ * @param {object} web Promete.Web の PrometeWeb の JSExport (PreparePackageFonts(assembly, location) / PrepareEmbeddedPackageFonts(assembly, resource))。
  * @param {(progress: PrometeProgress) => void} [onProgress]
  */
 async function preloadAssets(fs, web, onProgress) {
@@ -132,8 +132,8 @@ async function preloadAssets(fs, web, onProgress) {
         if (entry.kind === 'font') {
             document.fonts.add(await new FontFace(entry.path, buffer).load());
         } else if (entry.kind === 'package') {
-            // パッケージの中のフォントは C# が取り出す。ルートからの相対パスを渡す
-            for (const path of web.PreparePackageFonts(entry.path.substring(1))) {
+            // パッケージの中のフォントは C# が取り出す。鍵を探すためのアセンブリ名と、ルートからの相対パスを渡す
+            for (const path of web.PreparePackageFonts(entry.assembly, entry.path.substring(1))) {
                 await loadFontFile(fs, path);
             }
         }

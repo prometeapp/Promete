@@ -108,7 +108,7 @@
         <ItemGroup>
             <_PrometeWebEntry Include="@(_PrometeWebFont->'{&quot;kind&quot;:&quot;font&quot;,&quot;path&quot;:&quot;/%(JsonPath)&quot;,&quot;url&quot;:&quot;%(JsonPath)&quot;,&quot;logicalPath&quot;:&quot;%(JsonPath)&quot;}')" />
             <_PrometeWebEntry Include="@(_PrometeWebPlainFile->'{&quot;kind&quot;:&quot;file&quot;,&quot;path&quot;:&quot;/%(JsonPath)&quot;,&quot;url&quot;:&quot;%(JsonPath)&quot;,&quot;logicalPath&quot;:&quot;%(JsonPath)&quot;}')" />
-            <_PrometeWebEntry Include="@(_PrometeWebPackage->'{&quot;kind&quot;:&quot;package&quot;,&quot;path&quot;:&quot;/%(Location)&quot;,&quot;url&quot;:&quot;%(Location)&quot;,&quot;package&quot;:&quot;%(PackageName)&quot;}')" />
+            <_PrometeWebEntry Include="@(_PrometeWebPackage->'{&quot;kind&quot;:&quot;package&quot;,&quot;path&quot;:&quot;/%(Location)&quot;,&quot;url&quot;:&quot;%(Location)&quot;,&quot;package&quot;:&quot;%(PackageName)&quot;,&quot;assembly&quot;:&quot;$(AssemblyName)&quot;}')" />
             <_PrometeWebEntry Include="@(_PrometeWebEmbeddedPackage->'{&quot;kind&quot;:&quot;embedded-package&quot;,&quot;assembly&quot;:&quot;$(AssemblyName)&quot;,&quot;resource&quot;:&quot;%(Location)&quot;,&quot;package&quot;:&quot;%(PackageName)&quot;}')" />
         </ItemGroup>
 

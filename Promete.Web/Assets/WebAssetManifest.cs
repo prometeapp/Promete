@@ -16,7 +16,7 @@ namespace Promete.Web.Assets;
 ///   "entries": [
 ///     { "kind": "file", "path": "/assets/x.png", "url": "assets/x.png", "logicalPath": "assets/x.png" },
 ///     { "kind": "font", "path": "/assets/a.ttf", "url": "assets/a.ttf", "logicalPath": "assets/a.ttf" },
-///     { "kind": "package", "path": "/MyGame.main.prmtpak", "url": "MyGame.main.prmtpak", "package": "main" },
+///     { "kind": "package", "path": "/MyGame.main.prmtpak", "url": "MyGame.main.prmtpak", "package": "main", "assembly": "MyGame" },
 ///     { "kind": "embedded-package", "assembly": "MyGame", "resource": "MyGame.main.prmtpak", "package": "main" }
 ///   ]
 /// }
