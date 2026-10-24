@@ -115,12 +115,16 @@ public class PackageAssetSourceFormatTests
     }
 
     [Fact]
-    public void TocEncryptedFlag_ShouldThrowNotSupported()
+    public void TocEncryptedFlag_WithoutKey_ShouldThrowArgumentForKey()
     {
+        // Phase 5 から暗号化は知っているフラグ。鍵を渡さなければ、開く時点で引数の誤りにする
         var builder = Valid();
         builder.Flags = RawPackageLayout.HeaderFlagTocEncrypted;
 
-        OpenAction(builder.Build()).Should().Throw<NotSupportedException>();
+        OpenAction(builder.Build())
+            .Should()
+            .Throw<ArgumentException>()
+            .Where(e => e.ParamName == "key");
     }
 
     [Theory]
@@ -135,7 +139,7 @@ public class PackageAssetSourceFormatTests
     }
 
     [Fact]
-    public void EncryptedEntryFlag_ShouldThrowNotSupported()
+    public void EncryptedEntryFlag_WithoutKey_ShouldThrowArgumentForKey()
     {
         var builder = new RawPackageBuilder().Stored(
             "a.txt",
@@ -143,7 +147,10 @@ public class PackageAssetSourceFormatTests
             e => e.Flags = RawPackageLayout.EntryFlagEncrypted
         );
 
-        OpenAction(builder.Build()).Should().Throw<NotSupportedException>();
+        OpenAction(builder.Build())
+            .Should()
+            .Throw<ArgumentException>()
+            .Where(e => e.ParamName == "key");
     }
 
     [Theory]

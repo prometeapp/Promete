@@ -1,5 +1,7 @@
 using System.Linq;
+using System.Reflection;
 using Promete.Assets;
+using Promete.Assets.Infrastructure;
 
 namespace Promete.Web.Assets;
 
@@ -85,6 +87,55 @@ internal static class WebPackageFonts
         }
 
         return extracted;
+    }
+
+    /// <summary>
+    /// アセンブリの <see cref="PrometeAssetSourceAttribute"/> から、パッケージの鍵を探します。
+    /// </summary>
+    /// <remarks>
+    /// <see cref="PrometeAssetSourceAttribute.Kind"/> と <see cref="PrometeAssetSourceAttribute.Location"/> が序数比較で一致する最初の属性の
+    /// <see cref="PrometeAssetSourceAttribute.Key"/> を <see cref="AssetPackageKey.Parse"/> で読みます。
+    /// 一致する属性が無い、または鍵が無い (難読化していない) 場合は <see langword="null"/> です。
+    /// </remarks>
+    /// <param name="assembly">属性を持つアセンブリ。</param>
+    /// <param name="kind"><see cref="PrometeAssetSourceAttribute.KindPackage"/> か <see cref="PrometeAssetSourceAttribute.KindEmbeddedPackage"/>。</param>
+    /// <param name="location">パッケージのファイル名、または埋め込みリソースの名前。</param>
+    /// <returns>鍵。無ければ <see langword="null"/>。</returns>
+    /// <exception cref="ArgumentNullException">引数が <see langword="null"/> の場合。</exception>
+    /// <exception cref="FormatException">属性の鍵が 64 文字の 16 進数でない場合。メッセージにアセンブリ名を含み、鍵そのものは含みません。</exception>
+    public static AssetPackageKey? FindKey(Assembly assembly, string kind, string location)
+    {
+        throw new NotImplementedException();
+    }
+
+    /// <summary>
+    /// 仮想ファイルシステムに置かれたパッケージを (鍵があれば鍵で) 開き、中のフォントを取り出します。<c>PrometeWeb.PreparePackageFonts</c> の本体です。
+    /// </summary>
+    /// <param name="assembly">パッケージの属性を持つアセンブリ (Web のマニフェストの <c>package</c> エントリの <c>assembly</c>)。</param>
+    /// <param name="rootDirectory">仮想ファイルシステムのルート (ブラウザでは <c>/</c>)。</param>
+    /// <param name="location">パッケージのファイル名 (ルートからの相対パス)。</param>
+    /// <returns>取り出したフォントのファイルの絶対パス (<see cref="Extract"/>)。</returns>
+    /// <exception cref="ArgumentNullException">引数が <see langword="null"/> の場合。</exception>
+    public static string[] PreparePackage(Assembly assembly, string rootDirectory, string location)
+    {
+        throw new NotImplementedException();
+    }
+
+    /// <summary>
+    /// アセンブリに埋め込んだパッケージを (鍵があれば鍵で) 開き、中のフォントを取り出します。<c>PrometeWeb.PrepareEmbeddedPackageFonts</c> の本体です。
+    /// </summary>
+    /// <param name="assembly">リソースと属性を持つアセンブリ。</param>
+    /// <param name="rootDirectory">仮想ファイルシステムのルート (ブラウザでは <c>/</c>)。</param>
+    /// <param name="resourceName">埋め込みリソースの名前。</param>
+    /// <returns>取り出したフォントのファイルの絶対パス (<see cref="Extract"/>)。</returns>
+    /// <exception cref="ArgumentNullException">引数が <see langword="null"/> の場合。</exception>
+    public static string[] PrepareEmbeddedPackage(
+        Assembly assembly,
+        string rootDirectory,
+        string resourceName
+    )
+    {
+        throw new NotImplementedException();
     }
 
     /// <summary>

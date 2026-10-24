@@ -79,4 +79,15 @@ public sealed class PrometeAssetSourceAttribute : Attribute
     /// パッケージ名 (<c>PrometeAsset</c> の <c>Package</c> メタデータ) を取得または設定します。マニフェストの場合は <see langword="null"/> です。
     /// </summary>
     public string? Package { get; set; }
+
+    /// <summary>
+    /// 難読化した (暗号化した) パッケージを読むための鍵を取得または設定します。64 文字の 16 進数 (32 バイト) です。
+    /// 難読化していないパッケージとマニフェストでは <see langword="null"/> です。
+    /// </summary>
+    /// <remarks>
+    /// <c>PrometeAsset</c> の <c>Obfuscate="true"</c> でパッケージを作ったときに、MSBuild 統合が書き込みます。
+    /// 鍵はアセンブリに平文で入ります。難読化は抑止策であって保護ではありません。
+    /// <see cref="IAssetManifestLoader"/> の実装は、<see cref="AssetPackageKey.Parse"/> で読んで <see cref="PackageAssetSource"/> に渡してください。
+    /// </remarks>
+    public string? Key { get; set; }
 }

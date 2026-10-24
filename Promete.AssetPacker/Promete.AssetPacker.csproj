@@ -7,6 +7,8 @@
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <!-- 単体の NuGet パッケージにはしない。Phase 4 で MSBuild Task と一緒にコアのパッケージへ同梱する -->
         <IsPackable>false</IsPackable>
+        <!-- リーダーと共有する ChaCha20 の名前空間を、ライター側の Promete.AssetPacker.Packaging に切り替える (テストから両方を区別して参照するため) -->
+        <DefineConstants>$(DefineConstants);PROMETE_ASSET_PACKER</DefineConstants>
     </PropertyGroup>
 
     <ItemGroup>
@@ -20,5 +22,7 @@
             Include="../Promete/Assets/Packaging/AssetPackageFormat.cs"
             Link="Shared/AssetPackageFormat.cs"
         />
+        <!-- 難読化の ChaCha20 もリーダーと同じソースを使う -->
+        <Compile Include="../Promete/Assets/Packaging/ChaCha20.cs" Link="Shared/ChaCha20.cs" />
     </ItemGroup>
 </Project>

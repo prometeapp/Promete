@@ -37,6 +37,8 @@ internal sealed class MSBuildWorkspace : IDisposable
         "MSBUILDNOINPROCNODE",
         "VSTEST_HOST_DEBUG",
         "VSTEST_RUNNER_DEBUG",
+        // 開発機に固定の鍵が設定されていても、自動生成の鍵のテストに混ざらないようにする
+        "PrometeAssetKey",
     ];
 
     public MSBuildWorkspace(WorkspaceKind kind = WorkspaceKind.Repository)
@@ -290,6 +292,37 @@ internal sealed class MSBuildWorkspace : IDisposable
         );
 
     /// <summary>
+    /// 環境変数を足して <c>dotnet build</c> を実行する。参照先はビルドし直さない。
+    /// MSBuild は環境変数をプロパティとして読む (<c>PrometeAssetKey</c> を環境変数で渡す場合など)。
+    /// </summary>
+    public ProcessResult Build(
+        string project,
+        IReadOnlyDictionary<string, string> environment,
+        params string[] arguments
+    ) =>
+        Dotnet(
+            Root,
+            [
+                "build",
+                project,
+                "-c",
+                Configuration,
+                "-p:BuildProjectReferences=false",
+                .. arguments,
+            ],
+            environment
+        );
+
+    /// <summary>
+    /// <c>dotnet clean</c> を実行する。<c>BuildProjectReferences=false</c> なので、参照先 (Promete など) は消さない。
+    /// </summary>
+    public ProcessResult Clean(string project, params string[] arguments) =>
+        Dotnet(
+            Root,
+            ["clean", project, "-c", Configuration, "-p:BuildProjectReferences=false", .. arguments]
+        );
+
+    /// <summary>
     /// <c>dotnet publish</c> を実行する。参照先はビルドし直さない。
     /// </summary>
     public ProcessResult Publish(
@@ -390,7 +423,14 @@ internal sealed class MSBuildWorkspace : IDisposable
     /// <summary>
     /// <c>dotnet</c> を子プロセスで実行し、標準出力と標準エラーをまとめて返す。
     /// </summary>
-    public static ProcessResult Dotnet(string workingDirectory, IEnumerable<string> arguments)
+    /// <param name="workingDirectory">作業ディレクトリ。</param>
+    /// <param name="arguments">引数。</param>
+    /// <param name="environment">子プロセスに足す環境変数。</param>
+    public static ProcessResult Dotnet(
+        string workingDirectory,
+        IEnumerable<string> arguments,
+        IReadOnlyDictionary<string, string>? environment = null
+    )
     {
         var start = new ProcessStartInfo(
             Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } host
@@ -407,7 +447,15 @@ internal sealed class MSBuildWorkspace : IDisposable
         };
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
-        if (start.ArgumentList[0] is "build" or "publish" or "msbuild" or "pack" or "restore")
+        if (
+            start.ArgumentList[0]
+            is "build"
+                or "publish"
+                or "msbuild"
+                or "pack"
+                or "restore"
+                or "clean"
+        )
         {
             start.ArgumentList.Add("-nodeReuse:false");
             start.ArgumentList.Add("-nologo");
@@ -419,6 +467,11 @@ internal sealed class MSBuildWorkspace : IDisposable
         start.Environment["DOTNET_NOLOGO"] = "1";
         start.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en";
         start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        if (environment is not null)
+        {
+            foreach (var (name, value) in environment)
+                start.Environment[name] = value;
+        }
 
         using var process = Process.Start(start)!;
         var output = new StringBuilder();

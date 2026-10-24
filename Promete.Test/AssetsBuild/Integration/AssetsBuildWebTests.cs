@@ -106,7 +106,7 @@ public sealed class AssetsBuildWebTests : IDisposable
         ReadWebManifest()
             .Should()
             .Equal(
-                new WebAssetManifestEntry("package", "/Web.main.prmtpak", null, "main", null, null)
+                new WebAssetManifestEntry("package", "/Web.main.prmtpak", null, "main", "Web", null)
             );
         File.Exists(Path.Combine(_ws.IntermediateDirectory("Web"), "Web.main.prmtpak"))
             .Should()

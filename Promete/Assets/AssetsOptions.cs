@@ -84,21 +84,28 @@ public sealed class AssetsOptions
     /// <param name="filePath">パッケージのファイルのパス。相対パスは <see cref="AppContext.BaseDirectory"/> を基準に解決します。</param>
     /// <param name="mountPoint">論理パスの接頭辞。</param>
     /// <param name="priority">優先度。大きいほど優先されます。</param>
+    /// <param name="key">難読化した (暗号化した) パッケージを読むための鍵。暗号化していないパッケージでは使いません。</param>
     /// <returns>このインスタンス。</returns>
-    /// <exception cref="ArgumentNullException">引数が <see langword="null"/> の場合。</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="filePath"/> または <paramref name="mountPoint"/> が <see langword="null"/> の場合。</exception>
     /// <exception cref="ArgumentException"><paramref name="mountPoint"/> が <c>\</c> を含む場合。</exception>
     /// <remarks>
     /// ファイルが存在しない場合や壊れている場合は、マウントする時点 (アプリの開始時) で
     /// <see cref="System.IO.FileNotFoundException"/> や <see cref="System.IO.InvalidDataException"/> がスローされます。
+    /// 暗号化したパッケージに鍵を渡さなかった場合も、マウントする時点で <see cref="ArgumentException"/> がスローされます。
     /// <paramref name="mountPoint"/> の誤りは、この呼び出し (構成時) で検出されます。
     /// </remarks>
-    public AssetsOptions MountPackage(string filePath, string mountPoint = "", int priority = 0)
+    public AssetsOptions MountPackage(
+        string filePath,
+        string mountPoint = "",
+        int priority = 0,
+        AssetPackageKey? key = null
+    )
     {
         ArgumentNullException.ThrowIfNull(filePath);
         ArgumentNullException.ThrowIfNull(mountPoint);
         AssetPath.NormalizeDirectory(mountPoint);
 
-        _mounts.Add((() => new PackageAssetSource(filePath, mountPoint), priority));
+        _mounts.Add((() => new PackageAssetSource(filePath, mountPoint, key), priority));
         return this;
     }
 
@@ -109,18 +116,21 @@ public sealed class AssetsOptions
     /// <param name="resourceName">パッケージのリソースの名前 (<c>LogicalName</c>)。</param>
     /// <param name="mountPoint">論理パスの接頭辞。</param>
     /// <param name="priority">優先度。大きいほど優先されます。</param>
+    /// <param name="key">難読化した (暗号化した) パッケージを読むための鍵。暗号化していないパッケージでは使いません。</param>
     /// <returns>このインスタンス。</returns>
-    /// <exception cref="ArgumentNullException">引数が <see langword="null"/> の場合。</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="assembly"/>、<paramref name="resourceName"/>、<paramref name="mountPoint"/> のどれかが <see langword="null"/> の場合。</exception>
     /// <exception cref="ArgumentException"><paramref name="mountPoint"/> が <c>\</c> を含む場合。</exception>
     /// <remarks>
     /// リソースが見つからない場合や壊れている場合は、マウントする時点 (アプリの開始時) で
     /// <see cref="System.IO.FileNotFoundException"/> や <see cref="System.IO.InvalidDataException"/> がスローされます。
+    /// 暗号化したパッケージに鍵を渡さなかった場合も、マウントする時点で <see cref="ArgumentException"/> がスローされます。
     /// </remarks>
     public AssetsOptions MountEmbeddedPackage(
         Assembly assembly,
         string resourceName,
         string mountPoint = "",
-        int priority = 0
+        int priority = 0,
+        AssetPackageKey? key = null
     )
     {
         ArgumentNullException.ThrowIfNull(assembly);
@@ -130,7 +140,13 @@ public sealed class AssetsOptions
 
         _mounts.Add(
             (
-                () => PackageAssetSource.FromEmbeddedResource(assembly, resourceName, mountPoint),
+                () =>
+                    PackageAssetSource.FromEmbeddedResource(
+                        assembly,
+                        resourceName,
+                        mountPoint,
+                        key
+                    ),
                 priority
             )
         );

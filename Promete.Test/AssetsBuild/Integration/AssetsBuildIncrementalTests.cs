@@ -75,7 +75,7 @@ public sealed class AssetsBuildIncrementalTests : IDisposable
     [Fact]
     public void ChangingObfuscate_ShouldRebuildPackage()
     {
-        // Phase 4 では中身は変わらないが、指紋が変わるので書き直される (Phase 5 で暗号化に使う)
+        // 指紋が変わるので書き直される (暗号化の有無の確認は AssetsBuildObfuscationTests)
         var project = CreateGame("""<PrometeAsset Include="assets/**" />""");
         _ws.Build(project).EnsureSucceeded();
         var first = File.GetLastWriteTimeUtc(Package);

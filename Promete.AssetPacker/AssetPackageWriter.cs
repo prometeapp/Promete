@@ -19,6 +19,11 @@ namespace Promete.AssetPacker;
 /// 同じエントリの集合からは、足した順に関係なく同じバイト列を書き出します (エントリは論理パスの序数順に並べます)。
 /// ただし Deflate の出力は実行環境の圧縮ライブラリに依存するので、.NET Framework と .NET のように実行環境が違うと、圧縮したエントリのバイト列は変わりえます。
 /// </para>
+/// <para>
+/// <see cref="ObfuscationKey"/> を設定すると、目次とすべてのエントリを ChaCha20 で暗号化 (難読化) します。圧縮するエントリは、圧縮してから暗号化します。
+/// nonce は入力のハッシュから決める (<c>AssetPackageNonce</c>) ので、鍵が同じなら、同じ入力から同じバイト列になります。
+/// ヘッダは暗号化しません (目次の位置と大きさは平文で読めます)。
+/// </para>
 /// <para>このクラスはスレッド安全ではありません。</para>
 /// </remarks>
 public sealed class AssetPackageWriter
@@ -76,6 +81,20 @@ public sealed class AssetPackageWriter
     /// 足したエントリの数を取得します。
     /// </summary>
     public int Count => _entries.Count;
+
+    /// <summary>
+    /// 難読化 (暗号化) の鍵を取得または設定します。<see langword="null"/> (既定) なら暗号化しません。
+    /// </summary>
+    /// <remarks>
+    /// 設定した配列はコピーして保持し、取得するたびにコピーを返します。鍵は Promete の <c>AssetPackageKey</c> と同じ 32 バイトです。
+    /// 難読化は抑止策であって保護ではありません。
+    /// </remarks>
+    /// <exception cref="ArgumentException">設定する配列の長さが 32 でない場合。</exception>
+    public byte[]? ObfuscationKey
+    {
+        get => throw new NotImplementedException();
+        set => throw new NotImplementedException();
+    }
 
     /// <summary>
     /// <see cref="AssetCompression.Auto"/> のときに、圧縮を試みる対象かどうかを、拡張子で判定します。

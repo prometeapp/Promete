@@ -17,7 +17,7 @@ namespace Promete.AssetPacker.Tasks;
 /// <item><c>LogicalPath</c>: 正規化した論理パス (<c>/</c> 区切り、NFC)。</item>
 /// <item><c>Package</c>: パッケージ名。省略時は <c>main</c>。</item>
 /// <item><c>Compress</c>: <c>auto</c> / <c>true</c> / <c>false</c> (小文字)。省略時は <c>auto</c>。</item>
-/// <item><c>Obfuscate</c>: <c>true</c> / <c>false</c> (小文字)。省略時は <c>false</c>。Phase 5 で使います。</item>
+/// <item><c>Obfuscate</c>: <c>true</c> / <c>false</c> (小文字)。省略時は <c>false</c>。同じパッケージの item は同じ値であること (<c>PROMETE1009</c>)。</item>
 /// <item><c>SourceItemSpec</c>: 元の item の ItemSpec。</item>
 /// </list>
 /// <para>出力は <c>LogicalPath</c> の序数順に並べます (指紋のファイルの中身を、item の並び順に依存させないため)。</para>
@@ -42,6 +42,16 @@ public sealed class ResolvePrometeAssets : Task
     /// </summary>
     [Output]
     public ITaskItem[] ResolvedAssets { get; private set; } = [];
+
+    /// <summary>
+    /// パッケージの一覧。ItemSpec がパッケージ名で、メタデータ <c>Obfuscate</c> (<c>true</c> / <c>false</c>) を持ちます。パッケージ名の序数順です。
+    /// </summary>
+    /// <remarks>
+    /// <see cref="ResolvedAssets"/> の <c>Package</c> の重複を除いたものです。<c>Obfuscate</c> は、そのパッケージの item の値です
+    /// (値が揃っていなければ <c>PROMETE1009</c> を報告し、そのパッケージの <c>Obfuscate</c> は <c>true</c> にします)。
+    /// </remarks>
+    [Output]
+    public ITaskItem[] ResolvedPackages { get; private set; } = [];
 
     /// <summary>
     /// パックの処理のバージョン。<c>&lt;形式のメジャー&gt;.&lt;形式のマイナー&gt;+&lt;この Task のアセンブリのバージョン&gt;</c> の形です。
@@ -88,6 +98,7 @@ public sealed class ResolvePrometeAssets : Task
             succeeded = false;
         }
 
+        // TODO(Assets Phase 5): パッケージごとに Obfuscate が揃っているかを検査し (PROMETE1009)、ResolvedPackages を作る
         resolved.Sort(
             (a, b) =>
                 string.CompareOrdinal(a.GetMetadata("LogicalPath"), b.GetMetadata("LogicalPath"))

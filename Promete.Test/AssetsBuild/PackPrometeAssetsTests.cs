@@ -78,21 +78,6 @@ public sealed class PackPrometeAssetsTests : IDisposable
     }
 
     [Fact]
-    public void Obfuscate_ShouldBeIgnoredInThisVersion()
-    {
-        var a = _dir.CreateFile("src/a.txt", "a");
-        var output = Path.Combine(_dir.Path, "obj");
-
-        var (task, engine) = Run(output, Resolved(a, "a.txt", obfuscate: "true"));
-
-        task.Result.Should().BeTrue();
-        engine.Errors.Should().BeEmpty();
-        var raw = RawPackage.Parse(File.ReadAllBytes(Path.Combine(output, "Game.main.prmtpak")));
-        raw.Flags.Should().Be(0u);
-        raw.Entries.Single().Flags.Should().Be(0u);
-    }
-
-    [Fact]
     public void ShouldOverwriteExistingPackage()
     {
         var a = _dir.CreateFile("src/a.txt", "a");

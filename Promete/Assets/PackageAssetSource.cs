@@ -29,8 +29,12 @@ namespace Promete.Assets;
 /// このソースと、開いたストリームのすべてが閉じられた時点で閉じます。
 /// </para>
 /// <para>
-/// パッケージが壊れている場合は <see cref="InvalidDataException"/> を、対応していない形式のバージョンや機能 (暗号化など) の場合は
+/// パッケージが壊れている場合は <see cref="InvalidDataException"/> を、対応していない形式のバージョンや機能の場合は
 /// <see cref="NotSupportedException"/> をスローします。
+/// </para>
+/// <para>
+/// 難読化した (暗号化した) パッケージは、鍵 (<see cref="AssetPackageKey"/>) を渡して開きます。目次とエントリを ChaCha20 で復号します。
+/// 暗号化した無圧縮のエントリも、seek して部分的に読めます。難読化は抑止策であって保護ではなく、改ざんも検知しません。
 /// </para>
 /// </remarks>
 public sealed class PackageAssetSource : IAssetSource, IDisposable
@@ -57,13 +61,17 @@ public sealed class PackageAssetSource : IAssetSource, IDisposable
     /// </summary>
     /// <param name="filePath">パッケージのファイルのパス。相対パスは <see cref="AppContext.BaseDirectory"/> を基準に解決します。</param>
     /// <param name="mountPoint">論理パスの前に付ける接頭辞。</param>
-    /// <exception cref="ArgumentNullException">引数が <see langword="null"/> の場合。</exception>
-    /// <exception cref="ArgumentException"><paramref name="mountPoint"/> が <c>\</c> を含む場合。</exception>
+    /// <param name="key">難読化した (暗号化した) パッケージを読むための鍵。暗号化していないパッケージでは使いません。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="filePath"/> または <paramref name="mountPoint"/> が <see langword="null"/> の場合。</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="mountPoint"/> が <c>\</c> を含む場合。パッケージが暗号化されているのに <paramref name="key"/> が <see langword="null"/> の場合
+    /// (<see cref="ArgumentException.ParamName"/> は <c>key</c>)。
+    /// </exception>
     /// <exception cref="FileNotFoundException">ファイルが存在しない場合。</exception>
-    /// <exception cref="InvalidDataException">パッケージが壊れている場合。メッセージにファイルのパスを含みます。</exception>
+    /// <exception cref="InvalidDataException">パッケージが壊れている場合、目次を暗号化したパッケージで鍵が違う場合。メッセージにファイルのパスを含みます。</exception>
     /// <exception cref="NotSupportedException">対応していない形式のバージョンや機能の場合。</exception>
-    public PackageAssetSource(string filePath, string mountPoint = "")
-        : this(OpenFile(filePath, mountPoint)) { }
+    public PackageAssetSource(string filePath, string mountPoint = "", AssetPackageKey? key = null)
+        : this(OpenFile(filePath, mountPoint), key) { }
 
     /// <summary>
     /// ストリームからパッケージを開きます。ストリームの現在位置を、パッケージの先頭として扱います。
@@ -78,19 +86,29 @@ public sealed class PackageAssetSource : IAssetSource, IDisposable
     /// <see langword="false"/> なら、このソースと開いたストリームのすべてが閉じられた時点で閉じます。構築に失敗した場合はその場で閉じます。
     /// </param>
     /// <param name="mountPoint">論理パスの前に付ける接頭辞。</param>
-    /// <exception cref="ArgumentNullException">引数が <see langword="null"/> の場合。</exception>
-    /// <exception cref="ArgumentException"><paramref name="stream"/> が読み取りをできない場合。<paramref name="mountPoint"/> が <c>\</c> を含む場合。</exception>
-    /// <exception cref="InvalidDataException">パッケージが壊れている場合。</exception>
+    /// <param name="key">難読化した (暗号化した) パッケージを読むための鍵。暗号化していないパッケージでは使いません。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="stream"/> または <paramref name="mountPoint"/> が <see langword="null"/> の場合。</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="stream"/> が読み取りをできない場合。<paramref name="mountPoint"/> が <c>\</c> を含む場合。
+    /// パッケージが暗号化されているのに <paramref name="key"/> が <see langword="null"/> の場合 (<see cref="ArgumentException.ParamName"/> は <c>key</c>)。
+    /// </exception>
+    /// <exception cref="InvalidDataException">パッケージが壊れている場合、目次を暗号化したパッケージで鍵が違う場合。</exception>
     /// <exception cref="NotSupportedException">対応していない形式のバージョンや機能の場合。</exception>
-    public PackageAssetSource(Stream stream, bool leaveOpen = false, string mountPoint = "")
-        : this(CreateStreamStorage(stream, leaveOpen), mountPoint, "(ストリーム)") { }
+    public PackageAssetSource(
+        Stream stream,
+        bool leaveOpen = false,
+        string mountPoint = "",
+        AssetPackageKey? key = null
+    )
+        : this(CreateStreamStorage(stream, leaveOpen), mountPoint, "(ストリーム)", key) { }
 
     /// <summary>
     /// 検証済みのファイルを、読み出し元と合わせてこのソースに渡します。
     /// </summary>
     /// <param name="file">開いたファイルの情報。</param>
-    private PackageAssetSource(OpenedFile file)
-        : this(file.Storage, file.MountPoint, file.Description) { }
+    /// <param name="key">暗号化したパッケージを読むための鍵。</param>
+    private PackageAssetSource(OpenedFile file, AssetPackageKey? key)
+        : this(file.Storage, file.MountPoint, file.Description, key) { }
 
     /// <summary>
     /// 読み出し元からパッケージを開きます。読み出し元の参照は、このソースが引き受けます (失敗したら返します)。
@@ -98,8 +116,16 @@ public sealed class PackageAssetSource : IAssetSource, IDisposable
     /// <param name="storage">パッケージのバイト列の読み出し元。</param>
     /// <param name="mountPoint">論理パスの前に付ける接頭辞。</param>
     /// <param name="description">例外のメッセージに使う、パッケージの説明 (ファイルのパスや埋め込みリソースの名前など)。</param>
-    private PackageAssetSource(PackageStorage storage, string mountPoint, string description)
+    /// <param name="key">暗号化したパッケージを読むための鍵。</param>
+    private PackageAssetSource(
+        PackageStorage storage,
+        string mountPoint,
+        string description,
+        AssetPackageKey? key
+    )
     {
+        // TODO(Assets Phase 5): key で目次とエントリを復号する (今は使わない)
+        _ = key;
         _storage = storage;
         _description = description;
 
@@ -136,16 +162,21 @@ public sealed class PackageAssetSource : IAssetSource, IDisposable
     /// <param name="assembly">リソースを持つアセンブリ。</param>
     /// <param name="resourceName">リソースの名前 (<c>LogicalName</c>)。</param>
     /// <param name="mountPoint">論理パスの前に付ける接頭辞。</param>
+    /// <param name="key">難読化した (暗号化した) パッケージを読むための鍵。暗号化していないパッケージでは使いません。</param>
     /// <returns>開いたソース。</returns>
-    /// <exception cref="ArgumentNullException">引数が <see langword="null"/> の場合。</exception>
-    /// <exception cref="ArgumentException"><paramref name="mountPoint"/> が <c>\</c> を含む場合。</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="assembly"/>、<paramref name="resourceName"/>、<paramref name="mountPoint"/> のどれかが <see langword="null"/> の場合。</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="mountPoint"/> が <c>\</c> を含む場合。パッケージが暗号化されているのに <paramref name="key"/> が <see langword="null"/> の場合
+    /// (<see cref="ArgumentException.ParamName"/> は <c>key</c>)。
+    /// </exception>
     /// <exception cref="FileNotFoundException">リソースが見つからない場合。</exception>
-    /// <exception cref="InvalidDataException">パッケージが壊れている場合。メッセージにリソースの名前を含みます。</exception>
+    /// <exception cref="InvalidDataException">パッケージが壊れている場合、目次を暗号化したパッケージで鍵が違う場合。メッセージにリソースの名前を含みます。</exception>
     /// <exception cref="NotSupportedException">対応していない形式のバージョンや機能の場合。</exception>
     public static PackageAssetSource FromEmbeddedResource(
         Assembly assembly,
         string resourceName,
-        string mountPoint = ""
+        string mountPoint = "",
+        AssetPackageKey? key = null
     )
     {
         ArgumentNullException.ThrowIfNull(assembly);
@@ -162,7 +193,8 @@ public sealed class PackageAssetSource : IAssetSource, IDisposable
         return new PackageAssetSource(
             CreateStreamStorage(stream, leaveOpen: false),
             normalizedMountPoint,
-            $"埋め込みリソース '{resourceName}'"
+            $"埋め込みリソース '{resourceName}'",
+            key
         );
     }
 

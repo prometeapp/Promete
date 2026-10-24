@@ -243,6 +243,16 @@ internal sealed class RawPackageBuilder
     public int? TruncateTo { get; set; }
 
     /// <summary>
+    /// ヘッダの目次の nonce (40 バイト目からの 12 バイト)。
+    /// </summary>
+    public byte[] TocNonce { get; set; } = new byte[12];
+
+    /// <summary>
+    /// 設定すると、目次をこの鍵と <see cref="TocNonce"/> で ChaCha20 (カウンタ 0) で暗号化する。フラグは <see cref="Flags"/> で別に立てること。
+    /// </summary>
+    public byte[]? EncryptTocWith { get; set; }
+
+    /// <summary>
     /// 無圧縮のエントリを足す。
     /// </summary>
     public RawPackageBuilder Stored(string path, byte[] content, Action<Item>? tweak = null)
@@ -264,6 +274,36 @@ internal sealed class RawPackageBuilder
             RawPackageLayout.Deflate(content),
             (ulong)content.Length
         );
+        tweak?.Invoke(item);
+        _items.Add(item);
+        return this;
+    }
+
+    /// <summary>
+    /// ChaCha20 で暗号化したエントリを足す。<paramref name="deflate"/> なら、圧縮してから暗号化する。
+    /// </summary>
+    public RawPackageBuilder Encrypted(
+        string path,
+        byte[] content,
+        byte[] key,
+        byte[] nonce,
+        bool deflate = false,
+        Action<Item>? tweak = null
+    )
+    {
+        var stored = deflate ? RawPackageLayout.Deflate(content) : content;
+        var flags =
+            RawPackageLayout.EntryFlagEncrypted
+            | (deflate ? RawPackageLayout.EntryFlagDeflate : 0u);
+        var item = new Item(
+            path,
+            flags,
+            ObfuscationTestData.Transform(stored, key, nonce),
+            (ulong)content.Length
+        )
+        {
+            Nonce = nonce,
+        };
         tweak?.Invoke(item);
         _items.Add(item);
         return this;
@@ -309,7 +349,12 @@ internal sealed class RawPackageBuilder
             }
 
             toc.Write(TocTrailing);
-            output.Write(toc.ToArray());
+            var tocBytes = toc.ToArray();
+            output.Write(
+                EncryptTocWith is null
+                    ? tocBytes
+                    : ObfuscationTestData.Transform(tocBytes, EncryptTocWith, TocNonce)
+            );
         }
 
         var tocSize = (ulong)output.Position - tocOffset;
@@ -322,6 +367,7 @@ internal sealed class RawPackageBuilder
         BinaryPrimitives.WriteUInt32LittleEndian(header[16..], Flags);
         BinaryPrimitives.WriteUInt64LittleEndian(header[24..], TocOffsetOverride ?? tocOffset);
         BinaryPrimitives.WriteUInt64LittleEndian(header[32..], TocSizeOverride ?? tocSize);
+        TocNonce.CopyTo(header[40..]);
         if (HeaderExtra.Length > 0)
             HeaderExtra.CopyTo(header[64..]);
         return TruncateTo is { } length ? bytes[..length] : bytes;

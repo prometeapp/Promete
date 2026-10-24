@@ -17,7 +17,7 @@ namespace Promete.AssetPacker.Tasks;
 /// </para>
 /// <para>
 /// <c>Compress</c> は <c>auto</c> → <c>AssetCompression.Auto</c>、<c>true</c> → <c>Always</c>、<c>false</c> → <c>Never</c> に対応させます。
-/// <c>Obfuscate</c> は Phase 4 では無視します。
+/// <c>Obfuscate</c> が <c>true</c> のパッケージは、<see cref="ObfuscationKey"/> で目次とエントリを暗号化します。
 /// </para>
 /// </remarks>
 public sealed class PackPrometeAssets : Task
@@ -47,7 +47,14 @@ public sealed class PackPrometeAssets : Task
     public string FileExtension { get; set; } = string.Empty;
 
     /// <summary>
-    /// 書き出したパッケージ。ItemSpec が絶対パスで、<c>PackageName</c> と <c>Location</c> (ディレクトリを除いたファイル名) を持ちます。パッケージ名の序数順です。
+    /// 難読化の鍵 (64 文字の 16 進数。<see cref="ResolvePrometeAssetKey"/> の出力)。<c>Obfuscate</c> が <c>true</c> のパッケージがあるときに要ります。
+    /// </summary>
+    /// <remarks>鍵が無い、または正しくないのに難読化するパッケージがあれば、そのパッケージは書き出さずに <c>PROMETE1020</c> を報告します。メッセージに鍵そのものは含めません。</remarks>
+    public string ObfuscationKey { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 書き出したパッケージ。ItemSpec が絶対パスで、<c>PackageName</c>、<c>Location</c> (ディレクトリを除いたファイル名)、
+    /// <c>Obfuscate</c> (<c>true</c> / <c>false</c>) を持ちます。パッケージ名の序数順です。
     /// </summary>
     [Output]
     public ITaskItem[] Packages { get; private set; } = [];
@@ -55,6 +62,7 @@ public sealed class PackPrometeAssets : Task
     /// <inheritdoc />
     public override bool Execute()
     {
+        // TODO(Assets Phase 5): Obfuscate のパッケージを ObfuscationKey で暗号化し、Packages に Obfuscate メタデータを付ける
         Packages = [];
         var groups = new SortedDictionary<string, List<ITaskItem>>(StringComparer.Ordinal);
         foreach (var item in Assets)
