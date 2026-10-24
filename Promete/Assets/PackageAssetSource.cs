@@ -242,7 +242,20 @@ public sealed class PackageAssetSource : IAssetSource, IDisposable
         if (!entry.IsCompressed)
         {
             var raw = new PackageEntryStream(AcquireStorage(), entry.Offset, entry.OriginalSize);
-            return entry.Nonce is null ? raw : new DecryptingStream(raw, _key!, entry.Nonce);
+            if (entry.Nonce is null)
+            {
+                return raw;
+            }
+
+            try
+            {
+                return new DecryptingStream(raw, _key!, entry.Nonce);
+            }
+            catch
+            {
+                raw.Dispose();
+                throw;
+            }
         }
 
         return ReadCompressed(normalized, entry);

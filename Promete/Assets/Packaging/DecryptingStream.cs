@@ -16,7 +16,7 @@ namespace Promete.Assets.Packaging;
 /// </para>
 /// <para>
 /// <see cref="Length"/>、<see cref="Position"/>、<see cref="Seek"/> は内側のストリームに任せます (末尾より後ろへの seek と、そこでの読み出しが 0 を返すことも含む)。
-/// 内側のストリームは、このストリームが閉じるときに閉じます (2 回目の Dispose は何もしない)。閉じた後は <see cref="CanRead"/> / <see cref="CanSeek"/> が
+/// 内側のストリームは、構築に成功したときだけこのストリームの所有になり、このストリームが閉じるときに閉じます (2 回目の Dispose は何もしない)。構築に失敗したときは閉じません。閉じた後は <see cref="CanRead"/> / <see cref="CanSeek"/> が
 /// <see langword="false"/> になり、読み出し・seek・<see cref="Length"/>・<see cref="Position"/> は <see cref="ObjectDisposedException"/> をスローします。
 /// </para>
 /// <para>1 つのストリームはスレッド安全ではありません (鍵ストリームの作業用の配列をストリームごとに持ちます)。</para>
@@ -30,18 +30,16 @@ internal sealed class DecryptingStream : Stream
     /// <summary>
     /// 内側のストリームを、鍵と nonce で復号しながら読むストリームを作ります。
     /// </summary>
-    /// <param name="inner">暗号化されたバイト列を読む、読み取りと seek ができるストリーム。所有権はこのストリームに移ります。</param>
+    /// <param name="inner">暗号化されたバイト列を読む、読み取りと seek ができるストリーム。構築に成功したときだけ、所有権がこのストリームに移ります。</param>
     /// <param name="key">鍵 (32 バイト)。</param>
     /// <param name="nonce">nonce (12 バイト)。</param>
     /// <remarks>
-    /// 所有権は、<paramref name="inner"/> の検証を通った時点でこのストリームに移ります。それより後で失敗したとき
-    /// (鍵や nonce の長さが違う場合) は、<paramref name="inner"/> を閉じてから例外を投げます。
-    /// 引数が <see langword="null"/> の場合と、<paramref name="inner"/> が読み取りか seek をできない場合は、所有権を受け取る前の失敗なので、
-    /// <paramref name="inner"/> は閉じません (呼び出し側が閉じてください)。
+    /// 構築に失敗した場合 (どの例外でも) は <paramref name="inner"/> を閉じません。呼び出し側が閉じてください。
+    /// 鍵と nonce の検証は、所有権を受け取る前に行います。
     /// </remarks>
-    /// <exception cref="ArgumentNullException">引数が <see langword="null"/> の場合 (<paramref name="inner"/> は閉じない)。</exception>
+    /// <exception cref="ArgumentNullException">引数が <see langword="null"/> の場合。</exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="inner"/> が読み取りか seek をできない場合 (<paramref name="inner"/> は閉じない)。<paramref name="key"/> または <paramref name="nonce"/> の長さが違う場合 (<paramref name="inner"/> は閉じてから投げる)。
+    /// <paramref name="inner"/> が読み取りか seek をできない場合。<paramref name="key"/> または <paramref name="nonce"/> の長さが違う場合 (<see cref="ChaCha20"/> の構築が投げる例外をそのまま伝えます)。
     /// </exception>
     public DecryptingStream(Stream inner, byte[] key, byte[] nonce)
     {
@@ -54,17 +52,7 @@ internal sealed class DecryptingStream : Stream
                 nameof(inner)
             );
 
-        // ここから所有権を受け取る。以降の失敗では inner を閉じてから投げる
-        try
-        {
-            _cipher = new ChaCha20(key, nonce);
-        }
-        catch
-        {
-            inner.Dispose();
-            throw;
-        }
-
+        _cipher = new ChaCha20(key, nonce);
         _inner = inner;
     }
 
