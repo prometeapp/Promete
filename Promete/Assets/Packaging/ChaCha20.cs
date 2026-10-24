@@ -73,9 +73,8 @@ internal sealed class ChaCha20
     private long _cachedBlock = -1;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ChaCha20"/> class.
+    /// <see cref="ChaCha20"/> の新しいインスタンスを初期化します。鍵と nonce はコピーして保持します。
     /// </summary>
-    /// <remarks>鍵と nonce はコピーして保持します。</remarks>
     /// <param name="key">鍵 (<see cref="KeySize"/> バイト)。</param>
     /// <param name="nonce">nonce (<see cref="NonceSize"/> バイト)。</param>
     /// <param name="initialCounter">ストリームの先頭のブロックのカウンタ。アセットパッケージでは常に 0 です (RFC 8439 のテストベクタは 1 を使います)。</param>
