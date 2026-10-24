@@ -178,6 +178,8 @@ public class MainScene(AssetManager assets) : Scene
 
 パッケージを実行ファイル（アセンブリ）に埋め込むこともできます。`<PrometeAssetEmbed>true</PrometeAssetEmbed>` を指定すると、Package モードのときだけ埋め込みます。埋め込んだパッケージの中のフォントも、起動前に読み込まれます。
 
+Package モードでは、`Obfuscate="true"` で中身を暗号化できます（Folder モードでは無視されます）。ただし、鍵はブラウザがダウンロードするアセンブリに入るため、見えにくくする程度の効果しかありません。詳しくは、デスクトップ版の「[難読化 (Obfuscate)](/guide/manual/assets/)」を参照してください。
+
 :::caution
 パスを直接渡す API（`App.TextureFactory.Load("assets/player.png")` や `Font.FromFile` など）は、Folder モードでだけ読めます。Package モードでも読めるように、`AssetManager` を使ってください。
 :::

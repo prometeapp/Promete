@@ -183,6 +183,93 @@ Folder モードでは、マニフェストが元のファイルの場所を指�
 
 `true` にすると、パッケージを実行ファイル (アセンブリ) の中に埋め込みます。出力先にパッケージのファイルが残らないので、配るファイルが1つで済みます。Package モードのときだけ効き、すべてのパッケージに同じように効きます。読むときのコードは変わりません。
 
+### 難読化 (Obfuscate)
+
+`Obfuscate="true"` を付けると、パッケージの目次 (ファイル名の一覧) と中身を暗号化します。
+
+```xml title="MyPrometeGame.csproj"
+<ItemGroup>
+    <PrometeAsset Include="assets/**" Obfuscate="true" />
+</ItemGroup>
+```
+
+暗号化したパッケージは、バイナリエディタで開いてもファイル名や中身が読めません。`UseAssets()` のコードは変わりません。鍵はビルドがアセンブリに埋め込むので、アプリは何もしなくても読めます。
+
+:::caution
+難読化は**抑止策であって、保護ではありません**。鍵はアプリの中に入っているので、手間をかければ取り出せます。難読化の目的は、中身を取り出すのに明確な操作が要る状態にすることです。改ざんも検知しません。
+
+強いセキュリティが必要なら、難読化に頼らず、自前の読み込み元 (`IAssetSource`) を作ってください。サーバーから取得したり、独自の暗号化を実装したりできます。詳しくは、「自前の読み込み元を作る」を参照してください。
+:::
+
+難読化には、次の決まりがあります。
+
+- **パッケージ単位で決まります。** 同じパッケージ (`Package` メタデータ) の `PrometeAsset` には、同じ値を指定してください。値が混ざると、ビルドが失敗します (PROMETE1009)。
+- **パッケージを分ければ、一部だけ難読化できます。** 次の例では `bgm` だけを暗号化し、ほかのパッケージは平文のままにします。
+
+  ```xml title="MyPrometeGame.csproj"
+  <ItemGroup>
+      <PrometeAsset Include="assets/**" Exclude="assets/bgm/**" />
+      <PrometeAsset Include="assets/bgm/**" Obfuscate="true">
+          <Package>bgm</Package>
+      </PrometeAsset>
+  </ItemGroup>
+  ```
+
+- **Folder モードでは無視されます。** Folder モードはパッケージを作らないので、暗号化もしません。Debug の既定は Folder なので、Debug のビルドでは暗号化されません。
+
+#### 鍵
+
+難読化の鍵は、次のように決まります。
+
+- **既定では自動生成します。** 最初のビルドで鍵を作り、`obj/` の中に保存して使い回します。鍵が同じ間は、アセットが変わらなければパッケージも作り直されません。
+- **`dotnet clean` で作り直されます。** `obj/` の鍵が消えると、次のビルドで新しい鍵を作ります。鍵が変わると、パッケージのバイト列も変わります。CI のように毎回まっさらな環境でビルドする場合も、鍵は毎回変わります。
+- **再現可能なビルドには、固定の鍵が要ります。** 同じ鍵と同じ入力であれば、同じパッケージになります (同じ実行環境の中での話です)。自動生成の鍵では、`obj/` を消したり、まっさらな環境でビルドしたりすると、別のパッケージになります。
+
+固定の鍵を使うときは、`PrometeAssetKey` に 64 文字の 16 進数 (32 バイト) を指定します。大文字・小文字は問いません。前後の空白は無視されます。形式が正しくないと、ビルドは PROMETE1030 で失敗します。エラーには鍵の値を表示しません。
+
+鍵の作り方の例は、次のとおりです。
+
+```powershell title="PowerShell 7"
+[Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLower()
+```
+
+```sh title="bash (openssl がある場合)"
+openssl rand -hex 32
+```
+
+鍵は、リポジトリにコミットせずに渡すことをおすすめします。次のどちらかを使ってください。
+
+- **環境変数 `PrometeAssetKey`**。CI では、シークレットを環境変数に設定します。
+- **コミットしない `Directory.Build.props`**。`.gitignore` に追加してください。
+
+```xml title="Directory.Build.props (コミットしない)"
+<Project>
+    <PropertyGroup>
+        <PrometeAssetKey>ここに64文字の16進数</PrometeAssetKey>
+    </PropertyGroup>
+</Project>
+```
+
+:::caution
+コマンドラインで `-p:PrometeAssetKey=...` と書く方法は勧めません。コマンドラインの指定は、参照しているプロジェクトにも同じように伝わるためです。鍵は、上の 2 つのどちらかで渡してください。
+:::
+
+#### 自分でマウントする場合
+
+csproj で宣言したパッケージには、鍵が自動で渡されます。`MountPackage` などで自分でマウントするパッケージには、`key` で鍵を渡してください。
+
+```csharp title="Program.cs"
+var app = PrometeApp.Create()
+    .UseAssets(o => o.MountPackage(
+        "game.main.pak",
+        "assets",
+        key: AssetPackageKey.Parse("ここに64文字の16進数")
+    ))
+    .BuildWithOpenGLDesktop();
+```
+
+暗号化したパッケージに鍵を渡さないと、マウントするときに `ArgumentException` が発生します。鍵が違うと `InvalidDataException` が発生します。
+
 ### 出力されるファイルと publish
 
 - **Folder**: 出力先に `<AssemblyName>.promete-assets.json` が置かれます。中身は元のファイルの絶対パスなので、publish には含まれません。
@@ -386,6 +473,8 @@ var app = PrometeApp.Create()
 - ファイルが無い場合: `FileNotFoundException`
 - ファイルが壊れている場合: `InvalidDataException`
 - 新しい形式のパッケージ（メジャーバージョンが対応していないもの）の場合: `NotSupportedException`
+- 暗号化したパッケージに鍵を渡さなかった場合: `ArgumentException`（引数の名前は `key`）
+- 鍵が違う場合（目次を暗号化したパッケージ）: `InvalidDataException`（メッセージに「鍵」を含みます）
 
 例外のメッセージには、ファイルのパスや埋め込みリソースの名前が入るので、どのパッケージで問題が起きたかが分かります。
 :::
@@ -773,14 +862,17 @@ var app = PrometeApp.Create()
 | PROMETE1006 | エラー | `Obfuscate` が `true` / `false` のどれでもない | `true` か `false` にしてください |
 | PROMETE1007 | エラー | 宣言したファイルが見つからない | `Include` のパスと、ファイル名の綴りを確認してください |
 | PROMETE1008 | エラー | 大文字・小文字だけが違うパッケージ名がある (例: `Main` と既定の `main`) | 綴りを揃えてください。MSBuild はこれらを同じパッケージとして扱えず、片方のアセットが失われます |
+| PROMETE1009 | エラー | 同じパッケージの `PrometeAsset` で `Obfuscate` の値が揃っていない | 同じパッケージには同じ値を指定してください。一部だけ暗号化したいときは、パッケージを分けます |
 | PROMETE1010 | エラー | `PrometeAssetMode` が `Folder` / `Package` のどちらでもない | `Folder` か `Package` にしてください |
 | PROMETE1011 | 警告 | Folder モードのまま publish した | csproj で `PrometeAssetMode` を `Package` にしてから publish してください (Release の既定は Package)。Folder のマニフェストは publish に含まれません |
 | PROMETE1012 | 警告 | ライブラリやテストプロジェクトに `PrometeAsset` がある (無視されます) | ゲームの実行プロジェクトで宣言してください。テストは `UseAssets(typeof(GameScene).Assembly)` を使います |
 | PROMETE1013 | 警告 | 古い Promete.Web を使っているので、`PrometeAsset` を処理しなかった | Promete.Web を 2.4 以降に更新してください。更新できないときは、`UseAssets(typeof(Program).Assembly, o => o.MountFolder("assets", "assets"))` で従来どおり読めます |
 | PROMETE1014 | エラー | 古い Promete.Web で `PrometeAssetMode=Package` を指定した | Promete.Web を 2.4 以降に更新するか、`Package` の指定を外してください |
 | PROMETE1015 | エラー | `PrometeAssetEmbed` が `true` / `false` のどちらでもない | `true` か `false` にしてください |
-| PROMETE1020 | エラー | パッケージのファイルを書き出せなかった | 出力先の書き込み権限と、ほかのプロセスがファイルを開いていないかを確認してください |
+| PROMETE1020 | エラー | パッケージのファイルを書き出せなかった。難読化するパッケージの鍵が使えないときも (通常は PROMETE1030 / 1031 が先に出ます) | 出力先の書き込み権限と、ほかのプロセスがファイルを開いていないかを確認してください。鍵のエラーのときは、鍵の指定を確認してください |
 | PROMETE1021 | エラー | マニフェストを書き出せなかった | 出力先の書き込み権限と、ほかのプロセスがファイルを開いていないかを確認してください |
+| PROMETE1030 | エラー | `PrometeAssetKey` が 64 文字の 16 進数 (32 バイト) でない。エラーには値を表示しない | 64 文字の 16 進数にしてください。作り方は「難読化 (Obfuscate)」の「鍵」を参照してください |
+| PROMETE1031 | エラー | 自動生成の鍵を `obj/` に読み書きできなかった | `obj/` の書き込み権限と、ほかのプロセスがファイルを開いていないかを確認してください |
 
 ## まとめ
 
