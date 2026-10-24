@@ -24,6 +24,8 @@ public sealed class AssetPackageKey
     /// </summary>
     public const int Size = 32;
 
+    private readonly byte[] _bytes;
+
     /// <summary>
     /// バイト列から <see cref="AssetPackageKey"/> の新しいインスタンスを初期化します。バイト列はコピーして保持します。
     /// </summary>
@@ -31,13 +33,16 @@ public sealed class AssetPackageKey
     /// <exception cref="ArgumentException"><paramref name="bytes"/> の長さが <see cref="Size"/> でない場合。</exception>
     public AssetPackageKey(ReadOnlySpan<byte> bytes)
     {
-        throw new NotImplementedException();
+        if (bytes.Length != Size)
+            throw new ArgumentException($"鍵は {Size} バイトにしてください。", nameof(bytes));
+
+        _bytes = bytes.ToArray();
     }
 
     /// <summary>
     /// 鍵のバイト列のコピーを取得します (<see cref="Size"/> バイト)。
     /// </summary>
-    internal byte[] Bytes => throw new NotImplementedException();
+    internal byte[] Bytes => (byte[])_bytes.Clone();
 
     /// <summary>
     /// 64 文字の 16 進数 (大文字・小文字は問わない) から鍵を作ります。
@@ -48,7 +53,14 @@ public sealed class AssetPackageKey
     /// <exception cref="FormatException">64 文字の 16 進数でない場合。メッセージに文字列そのものは含めません。</exception>
     public static AssetPackageKey Parse(string hex)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(hex);
+
+        if (!TryParse(hex, out var key))
+            throw new FormatException(
+                $"鍵は {Size * 2} 文字の 16 進数 ({Size} バイト) にしてください。"
+            );
+
+        return key;
     }
 
     /// <summary>
@@ -59,6 +71,18 @@ public sealed class AssetPackageKey
     /// <returns>作れた場合は <see langword="true"/>。<paramref name="hex"/> が <see langword="null"/> の場合は <see langword="false"/>。</returns>
     public static bool TryParse(string? hex, [NotNullWhen(true)] out AssetPackageKey? key)
     {
-        throw new NotImplementedException();
+        key = null;
+
+        if (hex is null || hex.Length != Size * 2)
+            return false;
+
+        foreach (var c in hex)
+        {
+            if (!char.IsAsciiHexDigit(c))
+                return false;
+        }
+
+        key = new AssetPackageKey(Convert.FromHexString(hex));
+        return true;
     }
 }
