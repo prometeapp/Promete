@@ -62,7 +62,6 @@ public sealed class PackPrometeAssets : Task
     /// <inheritdoc />
     public override bool Execute()
     {
-        // TODO(Assets Phase 5): Obfuscate のパッケージを ObfuscationKey で暗号化し、Packages に Obfuscate メタデータを付ける
         Packages = [];
         var groups = new SortedDictionary<string, List<ITaskItem>>(StringComparer.Ordinal);
         foreach (var item in Assets)
@@ -84,9 +83,27 @@ public sealed class PackPrometeAssets : Task
         {
             var fileName = FileNamePrefix + pair.Key + FileExtension;
             var outputPath = Path.Combine(outputDirectory, fileName);
+            var obfuscate = pair.Value.Exists(item => item.GetMetadata("Obfuscate") == "true");
+            byte[]? key = null;
+            if (obfuscate)
+            {
+                // 鍵の値はメッセージに含めない
+                if (!AssetKeyFormat.TryParse(ObfuscationKey, out var parsed))
+                {
+                    LogError(
+                        ErrorCodes.PackFailed,
+                        $"パッケージ '{outputPath}' を難読化する鍵がありません。鍵は 64 文字の 16 進数にしてください。"
+                    );
+                    succeeded = false;
+                    continue;
+                }
+
+                key = parsed;
+            }
+
             try
             {
-                WritePackage(pair.Value, outputDirectory, outputPath);
+                WritePackage(pair.Value, outputDirectory, outputPath, key);
             }
             catch (Exception ex) when (IsPackFailure(ex))
             {
@@ -101,6 +118,7 @@ public sealed class PackPrometeAssets : Task
             var output = new TaskItem(outputPath);
             output.SetMetadata("PackageName", pair.Key);
             output.SetMetadata("Location", fileName);
+            output.SetMetadata("Obfuscate", obfuscate ? "true" : "false");
             packages.Add(output);
         }
 
@@ -114,13 +132,15 @@ public sealed class PackPrometeAssets : Task
     /// <param name="items">パッケージに入れる item。</param>
     /// <param name="outputDirectory">書き出すディレクトリの絶対パス。</param>
     /// <param name="outputPath">書き出すファイルの絶対パス。</param>
+    /// <param name="key">難読化の鍵 (32 バイト)。難読化しないパッケージは <see langword="null"/>。</param>
     private static void WritePackage(
         List<ITaskItem> items,
         string outputDirectory,
-        string outputPath
+        string outputPath,
+        byte[]? key
     )
     {
-        var writer = new AssetPackageWriter();
+        var writer = new AssetPackageWriter { ObfuscationKey = key };
         foreach (var item in items)
         {
             writer.AddFile(
