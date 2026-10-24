@@ -186,6 +186,107 @@ public sealed class DecryptingStreamTests
         nonSeekable.Should().Throw<ArgumentException>();
     }
 
+    public static TheoryData<string> ConstructionFailures =>
+        new() { "null key", "null nonce", "short key", "long key", "short nonce", "long nonce" };
+
+    [Theory]
+    [MemberData(nameof(ConstructionFailures))]
+    public void Constructor_Failure_ShouldNotDisposeInner(string failure)
+    {
+        // 構築に失敗したら、所有権は移らない (inner は呼び出し側が持ったまま。閉じない)
+        var inner = new ProbeStream(new byte[16]);
+        var (key, nonce) = failure switch
+        {
+            "null key" => ((byte[])null!, Nonce),
+            "null nonce" => (Key, (byte[])null!),
+            "short key" => (new byte[31], Nonce),
+            "long key" => (new byte[33], Nonce),
+            "short nonce" => (Key, new byte[11]),
+            _ => (Key, new byte[13]),
+        };
+
+        var act = () => new DecryptingStream(inner, key, nonce);
+
+        act.Should().Throw<ArgumentException>();
+        inner.DisposeCount.Should().Be(0, $"{failure} で失敗しても inner を閉じない");
+        inner.CanRead.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Constructor_NonSeekableInner_ShouldNotDisposeInner()
+    {
+        var inner = new ProbeStream(new byte[16]) { CanSeekOverride = false };
+
+        var act = () => new DecryptingStream(inner, Key, Nonce);
+
+        act.Should().Throw<ArgumentException>();
+        inner.DisposeCount.Should().Be(0);
+    }
+
+    [Fact]
+    public void Constructor_NonReadableInner_ShouldNotDisposeInner()
+    {
+        var inner = new UnreadableStream();
+
+        var act = () => new DecryptingStream(inner, Key, Nonce);
+
+        act.Should().Throw<ArgumentException>();
+        inner.DisposeCount.Should().Be(0);
+    }
+
+    [Fact]
+    public void Constructor_Failure_InnerShouldStayUsableByCaller()
+    {
+        // 呼び出し側が、失敗の後もそのまま inner を使える (閉じるのも呼び出し側)
+        var inner = new ProbeStream([1, 2, 3, 4]);
+
+        var act = () => new DecryptingStream(inner, new byte[16], Nonce);
+
+        act.Should().Throw<ArgumentException>();
+        inner.Position = 2;
+        inner.ReadByte().Should().Be(3);
+        inner.Dispose();
+        inner.DisposeCount.Should().Be(1);
+    }
+
     private static DecryptingStream Open(byte[] plaintext) =>
         new(new MemoryStream(ObfuscationTestData.Transform(plaintext, Key, Nonce)), Key, Nonce);
+
+    /// <summary>
+    /// 読み取りできない (書き込み専用の) ストリーム。Dispose の回数を数える。
+    /// </summary>
+    private sealed class UnreadableStream : Stream
+    {
+        private int _disposeCount;
+
+        public int DisposeCount => _disposeCount;
+
+        public override bool CanRead => false;
+
+        public override bool CanSeek => true;
+
+        public override bool CanWrite => true;
+
+        public override long Length => 0;
+
+        public override long Position { get; set; }
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => 0;
+
+        public override void Flush() { }
+
+        public override void SetLength(long value) { }
+
+        public override void Write(byte[] buffer, int offset, int count) { }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                _disposeCount++;
+            base.Dispose(disposing);
+        }
+    }
 }
