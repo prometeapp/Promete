@@ -98,7 +98,11 @@ public sealed class ResolvePrometeAssets : Task
             succeeded = false;
         }
 
-        // TODO(Assets Phase 5): パッケージごとに Obfuscate が揃っているかを検査し (PROMETE1009)、ResolvedPackages を作る
+        if (!CheckObfuscateByPackage(resolved))
+        {
+            succeeded = false;
+        }
+
         resolved.Sort(
             (a, b) =>
                 string.CompareOrdinal(a.GetMetadata("LogicalPath"), b.GetMetadata("LogicalPath"))
@@ -184,6 +188,55 @@ public sealed class ResolvePrometeAssets : Task
             succeeded = false;
         }
 
+        return succeeded;
+    }
+
+    /// <summary>
+    /// パッケージごとに <c>Obfuscate</c> が揃っているかを検査し、<see cref="ResolvedPackages"/> を作ります。
+    /// 揃っていないパッケージは <c>PROMETE1009</c> を 1 回だけ報告し、<c>Obfuscate</c> は <c>true</c> にします。
+    /// </summary>
+    /// <param name="resolved">検証を通った item (入力の順)。</param>
+    /// <returns>すべてのパッケージで <c>Obfuscate</c> が揃っていれば <see langword="true"/>。</returns>
+    private bool CheckObfuscateByPackage(List<ITaskItem> resolved)
+    {
+        var itemsByPackage = new Dictionary<string, List<ITaskItem>>(StringComparer.Ordinal);
+        foreach (var item in resolved)
+        {
+            var package = item.GetMetadata("Package");
+            if (!itemsByPackage.TryGetValue(package, out var items))
+            {
+                items = new List<ITaskItem>();
+                itemsByPackage.Add(package, items);
+            }
+
+            items.Add(item);
+        }
+
+        var names = new List<string>(itemsByPackage.Keys);
+        names.Sort(StringComparer.Ordinal);
+        var succeeded = true;
+        var packages = new List<ITaskItem>();
+        foreach (var name in names)
+        {
+            var items = itemsByPackage[name];
+            var firstTrue = items.Find(item => item.GetMetadata("Obfuscate") == "true");
+            var firstFalse = items.Find(item => item.GetMetadata("Obfuscate") == "false");
+            var mixed = firstTrue is not null && firstFalse is not null;
+            if (mixed)
+            {
+                LogError(
+                    ErrorCodes.ObfuscateMismatch,
+                    $"パッケージ '{name}' の Obfuscate が揃っていません (true: '{firstTrue!.GetMetadata("LogicalPath")}'、false: '{firstFalse!.GetMetadata("LogicalPath")}')。難読化はパッケージ単位で決まるので、同じパッケージの PrometeAsset には同じ値を指定してください。"
+                );
+                succeeded = false;
+            }
+
+            var package = new TaskItem(name);
+            package.SetMetadata("Obfuscate", firstTrue is not null ? "true" : "false");
+            packages.Add(package);
+        }
+
+        ResolvedPackages = packages.ToArray();
         return succeeded;
     }
 
