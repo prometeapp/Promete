@@ -65,6 +65,41 @@ public class MainScene(CoroutineManager coroutines, ConsoleLayer console) : Scen
 - `WaitForTask(Task task)`<br/>指定したTask/ValueTaskが完了するまで待機します
 - `WaitUntilNextFrame()`<br/>次のフレームまで待機します（`yield return null` でも同等）
 
+## 実行タイミング
+
+`CoroutineManager` は `app.Update` を購読してコルーチンを進めます。フレーム内での位置は[1フレームの処理順](/guide/manual/app/#1フレームの処理順)を参照してください。
+
+### 開始のタイミング
+
+`Start` を呼んだ時点では、コルーチンの中の処理はまだ実行されません。最初の処理が実行されるのは、次に `CoroutineManager` がコルーチンを進めるときです。
+
+- `CoroutineManager` より前に実行される処理（ノードの更新や `Scene.OnUpdate` など）から `Start` した場合は、**同じフレーム**のうちに実行されます
+- コルーチンの中や `PostUpdate` など、`CoroutineManager` がコルーチンを進め始めた後に `Start` した場合は、**次のフレーム**で実行されます
+
+`app.Update` を購読している処理から `Start` する場合は、`CoroutineManager` との[購読順](/guide/manual/plugin-system/#プラグインのインスタンス化タイミング)によって、どちらになるかが変わります。
+
+コルーチンの中で `yield return` した `IEnumerator` も内部で `Start` されるため、子のコルーチンは次のフレームから進みます。
+
+### 待機中の動き
+
+- 待機中のイールド命令は、`KeepWaiting` が1フレームに1回だけ評価されます。`WaitUntil` や `WaitWhile` の条件も、1フレームに1回呼び出されます
+- `yield return` したフレームでは `KeepWaiting` は評価されず、次のフレームから評価されます
+- `KeepWaiting` が `false` になったら、そのフレームのうちに続きが実行されます
+
+### WaitForSeconds の計測開始
+
+`WaitForSeconds` は、生成した時点ではなく、`KeepWaiting` が最初に評価されたときから時間を数えます。つまり `yield return` した次のフレームが起点になるため、待ち時間は指定した秒数よりおよそ1フレーム長くなります。短い待機を何度も繰り返すと、このずれが積み重なる点に注意してください。
+
+また、計測の開始時刻はインスタンスに保持されます。同じインスタンスを使い回すと2回目以降は正しく待てないため、待つたびに `new WaitForSeconds(...)` してください。
+
+### メモリ確保
+
+`yield return null` は、実行するたびに `WaitUntilNextFrame` のインスタンスを新しく確保します。
+
+### 独自の実行クラスを作る場合
+
+`Coroutine` のコンストラクタは公開されていないため、`CoroutineManager` を使わずに `Coroutine` を生成することはできません。独自の仕組みで `IEnumerator` を実行する場合は、実行中の状態を表す型を自分で用意してください。`YieldInstruction` とその派生クラスは公開されているので、`KeepWaiting` を評価すれば利用できます。
+
 ## コールバックの登録（Then, Error）
 
 コルーチンが正常に完了したときや、例外で中断したときに呼び出されるコールバックを登録できます。
