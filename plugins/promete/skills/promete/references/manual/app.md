@@ -137,6 +137,26 @@ app.GlobalBackground.Add(new Sprite(backgroundTexture));
 app.GlobalForeground.Add(new Text("FPS: 60").Location(10, 10));
 ```
 
+## 1フレームの処理順
+
+毎フレームの更新は、次の順番で実行されます。
+
+1. `app.PreUpdate` イベント
+2. `app.NextFrame` で予約した処理
+3. `IUpdatable` を実装したプラグインの `OnUpdate`（`Use` した順）
+4. ノードの更新（`GlobalBackground` → `Root` → `GlobalForeground`）
+5. 現在のシーンの `OnUpdate`
+6. `app.Update` イベント（購読した順）
+7. `app.PostUpdate` イベント
+
+[`CoroutineManager`](/guide/other/coroutine/) は `app.Update` を購読して動くため、コルーチンが進むのは 6 のタイミングです。シーンの `OnUpdate` より後になります。
+
+プラグインのコンストラクタで `app.Update` を購読する場合、購読順は[プラグインが生成された順](/guide/manual/plugin-system/#プラグインのインスタンス化タイミング)になります。
+
+:::note
+`NextFrame` で予約した処理は、次に 2 が実行されるときに呼び出されます。`PreUpdate` の中や、`NextFrame` で予約した処理の中から予約した場合は、同じフレームのうちに実行されます。
+:::
+
 ## アプリケーションの設定
 
 ### 背景色の設定
