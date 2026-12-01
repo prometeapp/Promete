@@ -38,7 +38,7 @@ internal static class PngEncoder
             for (var y = 0; y < image.Height; y++)
             {
                 zlib.WriteByte(0);
-                zlib.Write(image.Pixels, y * stride, stride);
+                zlib.Write(image.Buffer, y * stride, stride);
             }
         }
 

@@ -89,6 +89,7 @@ Root.Add(sprite);
 
 - [シーン](references/graphics/scene.md): Prometeにおけるシーンの概念と使い方を解説します。
 - [テクスチャ](references/graphics/textures.md): Prometeにおけるテクスチャの読み込みと管理について解説します。
+- [画像データの操作](references/graphics/image.md): RgbaImage を使って、画像ファイルのピクセルを読み書きする方法を解説します。
 - [ノードとは？](references/graphics/nodes.md): Prometeの描画システムの基本となるノードの概念について解説します。
 - [Sprite](references/graphics/sprite.md): テクスチャ（画像）を表示するSpriteノードの使用方法について解説します。
 - [DeformedSprite](references/graphics/deformed-sprite.md): 4つの頂点を自由に指定してテクスチャを変形して描画する、DeformedSpriteノードの使用方法について解説します。
