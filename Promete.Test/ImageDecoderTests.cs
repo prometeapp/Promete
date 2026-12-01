@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Drawing;
 using System.IO.Compression;
 using FluentAssertions;
 using Promete.Graphics.Imaging;
@@ -45,7 +46,7 @@ public class ImageDecoderTests
 
         decoded.Width.Should().Be(3);
         decoded.Height.Should().Be(2);
-        decoded.Pixels.Should().Equal(pixels);
+        decoded.ToArray().Should().Equal(pixels);
     }
 
     [Fact]
@@ -56,7 +57,7 @@ public class ImageDecoderTests
 
         var decoded = ImageDecoder.Decode(png);
 
-        decoded.Pixels.Should().Equal(10, 10, 10, 255, 25, 25, 25, 255, 45, 45, 45, 255);
+        decoded.ToArray().Should().Equal(10, 10, 10, 255, 25, 25, 25, 255, 45, 45, 45, 255);
     }
 
     [Fact]
@@ -67,10 +68,10 @@ public class ImageDecoderTests
 
         var decoded = ImageDecoder.Decode(png);
 
-        decoded.GetPixel(0, 0).Should().Be(((byte)255, (byte)255, (byte)255, (byte)255));
-        decoded.GetPixel(1, 0).Should().Be(((byte)0, (byte)0, (byte)0, (byte)255));
-        decoded.GetPixel(2, 0).Should().Be(((byte)255, (byte)255, (byte)255, (byte)255));
-        decoded.GetPixel(3, 0).Should().Be(((byte)0, (byte)0, (byte)0, (byte)255));
+        decoded.GetPixel(0, 0).Should().Be(Color.FromArgb(255, 255, 255, 255));
+        decoded.GetPixel(1, 0).Should().Be(Color.FromArgb(255, 0, 0, 0));
+        decoded.GetPixel(2, 0).Should().Be(Color.FromArgb(255, 255, 255, 255));
+        decoded.GetPixel(3, 0).Should().Be(Color.FromArgb(255, 0, 0, 0));
     }
 
     [Fact]
@@ -92,8 +93,8 @@ public class ImageDecoderTests
 
         var decoded = ImageDecoder.Decode(png);
 
-        decoded.GetPixel(0, 0).Should().Be(((byte)255, (byte)0, (byte)0, (byte)128));
-        decoded.GetPixel(1, 0).Should().Be(((byte)0, (byte)0, (byte)255, (byte)255));
+        decoded.GetPixel(0, 0).Should().Be(Color.FromArgb(128, 255, 0, 0));
+        decoded.GetPixel(1, 0).Should().Be(Color.FromArgb(255, 0, 0, 255));
     }
 
     [Fact]
@@ -144,10 +145,10 @@ public class ImageDecoderTests
 
         var decoded = ImageDecoder.Decode(bmp);
 
-        decoded.GetPixel(0, 0).Should().Be(((byte)0, (byte)0, (byte)255, (byte)255));
-        decoded.GetPixel(1, 0).Should().Be(((byte)255, (byte)255, (byte)255, (byte)255));
-        decoded.GetPixel(0, 1).Should().Be(((byte)255, (byte)0, (byte)0, (byte)255));
-        decoded.GetPixel(1, 1).Should().Be(((byte)0, (byte)255, (byte)0, (byte)255));
+        decoded.GetPixel(0, 0).Should().Be(Color.FromArgb(255, 0, 0, 255));
+        decoded.GetPixel(1, 0).Should().Be(Color.FromArgb(255, 255, 255, 255));
+        decoded.GetPixel(0, 1).Should().Be(Color.FromArgb(255, 255, 0, 0));
+        decoded.GetPixel(1, 1).Should().Be(Color.FromArgb(255, 0, 255, 0));
     }
 
     [Fact]
@@ -159,8 +160,8 @@ public class ImageDecoderTests
 
         var decoded = ImageDecoder.Decode(bmp);
 
-        decoded.GetPixel(0, 0).Should().Be(((byte)255, (byte)0, (byte)0, (byte)255));
-        decoded.GetPixel(1, 0).Should().Be(((byte)0, (byte)0, (byte)255, (byte)255));
+        decoded.GetPixel(0, 0).Should().Be(Color.FromArgb(255, 255, 0, 0));
+        decoded.GetPixel(1, 0).Should().Be(Color.FromArgb(255, 0, 0, 255));
     }
 
     [Fact]
@@ -182,7 +183,7 @@ public class ImageDecoderTests
 
         var decoded = ImageDecoder.Decode(bmp);
 
-        decoded.GetPixel(0, 0).Should().Be(((byte)0, (byte)255, (byte)0, (byte)255));
+        decoded.GetPixel(0, 0).Should().Be(Color.FromArgb(255, 0, 255, 0));
     }
 
     [Fact]

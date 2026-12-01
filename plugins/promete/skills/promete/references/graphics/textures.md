@@ -16,7 +16,9 @@ Prometeでは、`Texture2D`構造体がテクスチャを表現し、`TextureFac
 
 ### ファイルパス
 
-画像ファイルのパスを指定してテクスチャを読み込みます。PNG、JPEG、GIFなどの一般的なフォーマットに対応しています。
+画像ファイルのパスを指定してテクスチャを読み込みます。対応している形式は PNG と BMP です。
+
+表示する前に画像のピクセルを調べたり書き換えたりしたい場合は、[画像データの操作](/guide/graphics/image/) を参照してください。
 
 ```csharp title="TextureLoadExample.cs"
 using Promete;
@@ -30,7 +32,7 @@ public class TextureLoadExample : Scene
 
     public override void OnStart()
     {
-        // PNG、JPEG、BMPなどの画像ファイルを読み込み
+        // PNG または BMP の画像ファイルを読み込み
         _playerTexture = App.TextureFactory.Load("assets/player.png");
 
         // スプライトを作成してテクスチャを設定

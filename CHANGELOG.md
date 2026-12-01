@@ -21,6 +21,10 @@
     - パスを受け取る版と `Stream` を受け取る版があります。`TextureOptions` を渡す場合は、矩形より前に置きます
     - 画像の範囲外にはみ出す矩形や、幅・高さが 0 以下の矩形を渡すと `ArgumentException` が発生します
     - 得られたテクスチャが 1 枚の画像を共有する点は、格子状に切り抜く版と同じです
+- 画像のピクセルを読み書きできる `RgbaImage` を公開しました (#157)
+    - `RgbaImage.Load` で PNG / BMP を読み込み、`GetPixel` / `SetPixel` でピクセルの色を読み書きできます
+    - `Pixels` (読み取り専用) や `ToArray` で、RGBA8888 のバイト列として取得できます
+    - `new RgbaImage(width, height)` などで画像を作り、`SaveAsPng` で PNG として保存できます
 
 ## Promete 2.3.1
 

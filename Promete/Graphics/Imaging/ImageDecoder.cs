@@ -170,7 +170,7 @@ internal static class ImageDecoder
             }
         }
 
-        return new RgbaImage(width, height, pixels);
+        return RgbaImage.FromBuffer(width, height, pixels);
     }
 
     private static byte[] ReadScanlines(
@@ -404,7 +404,7 @@ internal static class ImageDecoder
             }
         }
 
-        return new RgbaImage(width, height, pixels);
+        return RgbaImage.FromBuffer(width, height, pixels);
     }
 
     private static byte ExtractChannel(uint value, uint mask)

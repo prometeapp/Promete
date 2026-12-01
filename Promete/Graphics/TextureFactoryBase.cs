@@ -662,7 +662,7 @@ public abstract class TextureFactoryBase
     /// </summary>
     internal Texture2D LoadFromImage(RgbaImage image, TextureOptions options = default)
     {
-        return Create(image.Pixels, (image.Width, image.Height), options);
+        return Create(image.Buffer, (image.Width, image.Height), options);
     }
 
     /// <summary>
@@ -749,7 +749,7 @@ public abstract class TextureFactoryBase
             return [];
 
         var handle = UploadTexture(
-            new TextureUploadRequest(bmp.Pixels, (bmp.Width, bmp.Height), options)
+            new TextureUploadRequest(bmp.Buffer, (bmp.Width, bmp.Height), options)
         );
         return CreateSpriteSheetCells(handle, bmp, rects);
     }
@@ -786,7 +786,7 @@ public abstract class TextureFactoryBase
             return [];
 
         cancellationToken.ThrowIfCancellationRequested();
-        var handle = await UploadTextureAsync(bmp.Pixels, (bmp.Width, bmp.Height), options);
+        var handle = await UploadTextureAsync(bmp.Buffer, (bmp.Width, bmp.Height), options);
         return CreateSpriteSheetCells(handle, bmp, rects);
     }
 
@@ -921,7 +921,7 @@ public abstract class TextureFactoryBase
     {
         cancellationToken.ThrowIfCancellationRequested();
         var size = new VectorInt(image.Width, image.Height);
-        var handle = await UploadTextureAsync(image.Pixels, size, options);
+        var handle = await UploadTextureAsync(image.Buffer, size, options);
         return new Texture2D(handle, size, _destroy);
     }
 

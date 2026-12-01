@@ -44,6 +44,7 @@ Promete v1 のプロジェクトを v2 に移行する。v2 では `IWindow` が
   - v1 の Promete は `SixLabors.ImageSharp.Drawing` (`SixLabors.Fonts` を含む) と `Silk.NET` メタパッケージを参照していたため、利用側は直接参照なしにこれらを使えていた
   - v2 で推移的に入るのは `Promete.Silk.{Windowing, Input, OpenGL, OpenAL, Maths, Vulkan, Vulkan.Extensions.KHR, Shaderc}` だけ。`SixLabors.*` は一切入らない
   - `SixLabors.ImageSharp` / `SixLabors.Fonts` / `SixLabors.ImageSharp.Drawing` を使っている場合は、自分で `PackageReference` を追加する
+    - ImageSharp の用途が PNG / BMP の読み込み・ピクセルの読み書き・PNG 保存だけなら、Promete v2.4 以降の `Promete.Graphics.Imaging.RgbaImage` (`Load` / `GetPixel` / `SetPixel` / `Pixels` / `ToArray` / `SaveAsPng`) で置き換えられる。対象の Promete が v2.4 未満なら ImageSharp を追加する
   - 画像の読み込みは Promete 自前の実装になり、対応形式は PNG と BMP のみ。JPEG / GIF などを `Load` している場合は PNG へ変換する
   - 上記以外の Silk.NET のサブシステムを使っている場合は、upstream の `Silk.NET.*` ではなく `Promete.Silk.*` を、Promete と同じバージョン (`2.23.0-prmt.1.0.0`) で追加する
 - `Microsoft.Extensions.DependencyInjection` を直接参照している場合は、Promete v2 が要求する 10.x 以上にする。8.x のままだとダウングレード警告 (NU1605) になる
