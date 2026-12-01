@@ -26,6 +26,10 @@ jobs:
       with:
         dotnet-version: 10.0.x
 
+    # ランナーに新しいメジャーの SDK があるとそちらが選ばれ、net10 向けの wasm-tools が入らないため、SDK 10 に固定する
+    - name: Pin .NET SDK to 10
+      run: dotnet new globaljson --sdk-version "$(dotnet --list-sdks | awk '/^10\./ { v = $1 } END { print v }')" --roll-forward latestFeature --force
+
     # ネイティブのシムを Emscripten でリンクするために必要
     - name: Install wasm-tools workload
       run: dotnet workload install wasm-tools
