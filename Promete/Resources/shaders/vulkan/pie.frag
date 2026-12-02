@@ -8,6 +8,7 @@ layout(push_constant) uniform PushConstants
     vec2 uAngles; // x = 開始角, y = 終了角 (ラジアン)
     vec2 uUvStart; // テクスチャ内のUV開始位置 (スプライトシート対応)
     vec2 uUvEnd;   // テクスチャ内のUV終了位置
+    float uPremultipliedInput; // テクスチャが premultiplied alpha で格納されているか (0 or 1)
 };
 
 layout(set = 0, binding = 0) uniform sampler2D uTexture0;
@@ -42,5 +43,9 @@ void main()
     }
 
     // fUv (0~1) はクリッピング判定専用。サンプリングはテクスチャのUV範囲へ写像する
-    FragColor = texture(uTexture0, mix(uUvStart, uUvEnd, fUv)) * uTintColor;
+    vec4 c = texture(uTexture0, mix(uUvStart, uUvEnd, fUv));
+
+    // テクスチャとティントを premultiplied alpha にそろえてから掛け、premultiplied alpha で出力する
+    if (uPremultipliedInput == 0.0) c.rgb *= c.a;
+    FragColor = c * vec4(uTintColor.rgb * uTintColor.a, uTintColor.a);
 }

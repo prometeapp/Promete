@@ -42,6 +42,7 @@ public class NineSliceSprite(Texture9Sliced texture, Color? tintColor = default)
                     Height = height ?? tex.Size.Y,
                     Pivot = pivot,
                     Material = Material,
+                    BlendMode = BlendMode,
                 }
             );
         }

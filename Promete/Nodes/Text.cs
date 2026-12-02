@@ -332,6 +332,7 @@ public class Text : Node
                 Width = entry.Size.X,
                 Height = entry.Size.Y,
                 Pivot = position + entry.Bearing,
+                BlendMode = BlendMode,
             }
         );
     }

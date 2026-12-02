@@ -5,5 +5,6 @@ out vec4 FragColor;
 
 void main()
 {
-    FragColor = uTintColor;
+    // premultiplied alpha で出力する
+    FragColor = vec4(uTintColor.rgb * uTintColor.a, uTintColor.a);
 }

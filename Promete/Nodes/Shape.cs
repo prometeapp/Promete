@@ -62,6 +62,7 @@ public class Shape : Node
             _cachedCommand == null
             || ModelMatrix != _cachedModelMatrix
             || !ReferenceEquals(Material, _cachedMaterial)
+            || !ReferenceEquals(BlendMode, _cachedCommand.BlendMode)
         )
         {
             var worldVertices = new Vector[Vertices.Length];
@@ -76,6 +77,7 @@ public class Shape : Node
                 LineWidth = LineWidth,
                 LineColor = LineColor,
                 Material = Material,
+                BlendMode = BlendMode,
             };
             _cachedModelMatrix = ModelMatrix;
             _cachedMaterial = Material;

@@ -104,6 +104,12 @@ public abstract class Node
     public Material? Material { get; set; }
 
     /// <summary>
+    /// このノードを描画先に合成するときのブレンディングの方法を取得または設定します (v2.4~)。使用されない場合もあります。
+    /// 既定値は <see cref="Graphics.BlendMode.Normal"/> です。
+    /// </summary>
+    public BlendMode BlendMode { get; set; } = BlendMode.Normal;
+
+    /// <summary>
     /// このノードの幅を取得または設定します。
     /// </summary>
     public int Width

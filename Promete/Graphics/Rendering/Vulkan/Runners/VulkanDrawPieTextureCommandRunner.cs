@@ -40,7 +40,8 @@ internal sealed unsafe class VulkanDrawPieTextureCommandRunner(
             command.Height,
             command.StartPercent,
             command.Percent,
-            command.Material
+            command.Material,
+            command.BlendMode
         );
     }
 
@@ -64,7 +65,8 @@ internal sealed unsafe class VulkanDrawPieTextureCommandRunner(
         float height,
         float startPercent,
         float percent,
-        Material? material
+        Material? material,
+        BlendMode? blendMode
     )
     {
         PrometeApp.Current.ThrowIfNotMainThread();
@@ -119,13 +121,17 @@ internal sealed unsafe class VulkanDrawPieTextureCommandRunner(
         var stencil = ctx.StencilMaskActive
             ? VulkanPipelineProvider.StencilMode.TestEqual
             : VulkanPipelineProvider.StencilMode.None;
+        var blend = (blendMode ?? BlendMode.Normal).Resolve(
+            !useCustom || material!.Shader.PremultipliedOutput
+        );
         var pipeline = useCustom
             ? pipelines.GetCustomPiePipeline(
                 material!.Shader.Handle,
                 VulkanPipelineProvider.PassClass.Offscreen,
-                stencil
+                stencil,
+                blend
             )
-            : pipelines.GetPiePipeline(VulkanPipelineProvider.PassClass.Offscreen, stencil);
+            : pipelines.GetPiePipeline(VulkanPipelineProvider.PassClass.Offscreen, stencil, blend);
         var layout = useCustom
             ? pipelines.GetCustomLayout(
                 material!.Shader.Handle,
@@ -141,6 +147,20 @@ internal sealed unsafe class VulkanDrawPieTextureCommandRunner(
             PushConstantFloats * sizeof(float),
             push
         );
+
+        // 標準シェーダーには、テクスチャの格納形式を末尾に追加で渡す
+        if (!useCustom)
+        {
+            var premultipliedInput = texture.IsPremultiplied ? 1f : 0f;
+            vk.CmdPushConstants(
+                cmd,
+                layout,
+                ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit,
+                PushConstantFloats * sizeof(float),
+                sizeof(float),
+                &premultipliedInput
+            );
+        }
 
         var descriptorSet = resources.GetDescriptorSet(texture.Handle);
         vk.CmdBindDescriptorSets(

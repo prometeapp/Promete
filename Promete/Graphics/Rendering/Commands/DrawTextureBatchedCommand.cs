@@ -15,6 +15,9 @@ public sealed class DrawTextureBatchedCommand : IRenderCommand
     /// <summary>バッチ内の全アイテムで共通のマテリアル。null の場合はデフォルトシェーダー。</summary>
     public Material? Material { get; private set; }
 
+    /// <summary>バッチ内の全アイテムで共通のブレンディングの方法 (v2.4~)。</summary>
+    public BlendMode BlendMode { get; private set; } = BlendMode.Normal;
+
     /// <summary>バッチ内の個別描画アイテム。</summary>
     public List<DrawTextureCommand> Items { get; } = new(512);
 
@@ -22,6 +25,7 @@ public sealed class DrawTextureBatchedCommand : IRenderCommand
     {
         Texture = first.Texture;
         Material = first.Material;
+        BlendMode = first.BlendMode ?? BlendMode.Normal;
         Items.Clear();
         Items.Add(first);
     }
