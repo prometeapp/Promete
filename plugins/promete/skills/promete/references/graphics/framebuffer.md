@@ -45,6 +45,15 @@ frameBuffer.BackgroundColor = Color.Black;       // 黒背景
 frameBuffer.BackgroundColor = Color.Transparent; // 透明背景（デフォルト）
 ```
 
+### テクスチャの色の格納形式 `v2.4~`
+
+フレームバッファのテクスチャには、色が **premultiplied alpha**（RGB にアルファを掛け済みの色）で格納されます。
+透明な背景に半透明のノードを重ねると、自然にこの形式になるためです。
+`FrameBuffer.Texture` の `IsPremultiplied` は `true` になり、`Sprite` などで表示するときは、それに合わせて正しく合成されます。
+
+背景色も同じ形式でクリアされます。たとえば `Color.Transparent`（白・アルファ 0）は、黒・アルファ 0 としてクリアされます。
+不透明な背景色は、そのままの色でクリアされます。
+
 ## 自動レンダリングの制御
 
 `AutoRender` を `false` にすると、毎フレームの自動レンダリングを停止できます。この場合、`Render()` を手動で呼び出すことで任意のタイミングでレンダリングできます。

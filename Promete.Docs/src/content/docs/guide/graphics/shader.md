@@ -54,6 +54,30 @@ sprite.Material = material;
 Root.Add(sprite);
 ```
 
+## 出力するアルファの形式 `v2.4~`
+
+ノードは、描画先にアルファブレンディングで重ねて描画されます。
+カスタムシェーダーは既定で、**ストレートアルファ**（RGB にアルファを掛けていない色）を出力するものとして扱われます。
+これまでどおりのシェーダーは、そのまま使えます。
+
+シェーダーが **premultiplied alpha**（RGB にアルファを掛け済みの色）を出力する場合は、`WithPremultipliedOutput()` で指定してください。
+
+```csharp
+var shader = ShaderProgram.Create()
+    .Vertex(vertexGlsl)
+    .Fragment(fragmentGlsl)
+    .WithPremultipliedOutput()
+    .Compile();
+```
+
+この指定は、[合成モード](/guide/graphics/blend-mode) の `Multiply`・`Screen` を半透明のピクセルでも正確に合成するために使います。
+ポストプロセスのシェーダーでは、ブレンディングを行わないため使われません。
+
+:::note
+[フレームバッファ](/guide/graphics/framebuffer) のテクスチャは、色が premultiplied alpha で格納されています (`Texture2D.IsPremultiplied` が `true`)。
+カスタムシェーダーでフレームバッファのテクスチャを読むときは、この点に注意してください。
+:::
+
 ## 使用例：時間で揺れるシェーダー
 
 ```csharp
@@ -133,3 +157,4 @@ Promete のサンプルプロジェクト（`Promete.Example`）には、様々�
 ## 関連項目
 
 - [ポストプロセス](/guide/graphics/postprocess) - 画面全体へのエフェクト適用
+- [合成モード](/guide/graphics/blend-mode) - 加算・乗算などの合成方法の切り替え

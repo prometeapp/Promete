@@ -49,6 +49,7 @@ node.Height = 64;               // 高さ（Size.Yと同じ）
 // 表示制御
 node.IsVisible = true;          // 表示/非表示
 node.ZIndex = 1;                // 描画順序（大きいほど手前）
+node.BlendMode = BlendMode.Add; // 合成モード (v2.4~)
 
 // その他
 node.Name = "PlayerSprite";     // ノード名（デバッグ用）
