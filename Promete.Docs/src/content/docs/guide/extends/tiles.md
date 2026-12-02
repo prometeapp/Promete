@@ -62,12 +62,16 @@ public class BoxTile : ITile
             ],
             ShapeType = ShapeType.Polygon,
             Color = tint,
+            BlendMode = map.BlendMode, // (v2.4~) Tilemap の合成モードを反映する
         });
     }
 
     public void Destroy() { }
 }
 ```
+
+既定の `Collect` は、`Tilemap.BlendMode` を描画コマンドに渡します (v2.4~)。
+`Collect` をオーバーライドしたタイルでは、上の例のように自分で `map.BlendMode` を渡してください。渡さないと、`Tilemap` に設定した合成モードが効きません。
 
 `Collect` の既定実装は、`GetTexture` が返すテクスチャを描画するコマンドを積みます。
 そのため、`v2.2` 以前から使っているタイルは、書き換えなしでそのまま動きます。

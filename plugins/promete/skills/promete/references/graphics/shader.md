@@ -70,12 +70,21 @@ var shader = ShaderProgram.Create()
     .Compile();
 ```
 
-この指定は、[合成モード](/guide/graphics/blend-mode) の `Multiply`・`Screen` を半透明のピクセルでも正確に合成するために使います。
+この指定は、[合成モード](/guide/graphics/blend-mode) の `Multiply`・`Screen` を正確に合成するために使います。
 ポストプロセスのシェーダーでは、ブレンディングを行わないため使われません。
 
-:::note
+:::note[フレームバッファのテクスチャを読むとき]
 [フレームバッファ](/guide/graphics/framebuffer) のテクスチャは、色が premultiplied alpha で格納されています (`Texture2D.IsPremultiplied` が `true`)。
-カスタムシェーダーでフレームバッファのテクスチャを読むときは、この点に注意してください。
+カスタムシェーダーには、この値がそのまま渡されます。
+
+ストレートアルファ扱いのシェーダーでそのまま出力すると、合成のときにアルファがもう一度掛かり、半透明の縁が暗くなります。
+フレームバッファのテクスチャを描くシェーダーでは、読んだ色にアルファを掛け直さずに出力し、`WithPremultipliedOutput()` を指定してください。
+
+```glsl
+// テクスチャはもう premultiplied alpha なので、ティントも premultiplied にして掛けるだけ
+vec4 c = texture(uTexture0, fUv);
+FragColor = c * vec4(fTintColor.rgb * fTintColor.a, fTintColor.a);
+```
 :::
 
 ## 使用例：時間で揺れるシェーダー

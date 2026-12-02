@@ -42,16 +42,22 @@ public class MyNode : Node
             Width = Size.X,
             Height = Size.Y,
             Material = Material,        // null でデフォルトシェーダーを使用
+            BlendMode = BlendMode,      // (v2.4~) null で Normal
         });
     }
 }
 ```
 
+:::note[合成モードの受け渡し `v2.4~`]
+`Node.BlendMode` は、描画コマンドの `BlendMode` に渡したときだけ反映されます。
+カスタムノードで渡し忘れると、利用者が合成モードを設定しても黙って無視されるので、`Material` と同じように渡してください。
+:::
+
 ## コマンドの種類
 
 ### DrawTextureCommand
 
-テクスチャを描画します。連続する同一テクスチャ・同一マテリアルのコマンドは自動的にバッチにまとめられます。
+テクスチャを描画します。連続する同一テクスチャ・同一マテリアル・同一合成モードのコマンドは自動的にバッチにまとめられます。
 
 ```csharp
 queue.Enqueue(new DrawTextureCommand
@@ -63,8 +69,11 @@ queue.Enqueue(new DrawTextureCommand
     Height = Size.Y,
     Pivot = new Vector(0.5f, 0.5f),  // 描画オフセット（省略可）
     Material = material,              // 省略可、null でデフォルトシェーダー
+    BlendMode = BlendMode,            // (v2.4~) 省略可、null で Normal
 });
 ```
+
+`BlendMode` は、`DrawPrimitiveCommand`・`DrawPieTextureCommand`・`DrawDeformedTextureCommand` にも同じように指定できます (v2.4~)。
 
 ### DrawPrimitiveCommand
 
@@ -191,6 +200,20 @@ public class MyCommandRunner : CommandRunner<MyCommand>
 // バックエンドの初期化時に登録
 app.GetPlugin<RenderCommandQueue>().RegisterRunner(new MyCommandRunner());
 ```
+
+:::caution[ブレンディングの設定 `v2.4~`]
+標準のランナーはノードの合成モードに合わせてブレンディングの設定を切り替え、描画の最後に v2.3 までと同じ設定へ戻します。
+それでも、カスタムランナーでブレンディングを使うときは、前の状態に頼らず、毎回自分で設定してください。
+:::
+
+### 合成モードに対応する `v2.4~`
+
+標準のコマンド (`DrawTextureCommand` など) を描くランナーを自作する場合や、[カスタムバックエンド](/guide/extends/backend) を作る場合は、次の約束に従うと標準のランナーと同じ結果になります。
+
+- 標準のシェーダーは、色を **premultiplied alpha**（RGB にアルファを掛け済みの色）で出力する
+- 実際に使うブレンディングは、`(command.BlendMode ?? BlendMode.Normal).Resolve(material?.Shader.PremultipliedOutput ?? true)` で決める。マテリアルがなければ標準シェーダーなので `true` になる
+- `Texture2D.IsPremultiplied` が `true` のテクスチャは、もうアルファが掛かっているので、シェーダーでアルファを掛け直さない
+- `IRenderTextureProvider.BeginCapture` に渡されるクリア色は、`RenderTexture` 側で premultiply 済みなので、そのまま使う
 
 ## 関連項目
 

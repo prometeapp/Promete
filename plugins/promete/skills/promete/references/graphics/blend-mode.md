@@ -22,7 +22,8 @@ Setup API でも設定できます。
 Root.Add(new Sprite(shadowTexture).Location(100, 120).BlendMode(BlendMode.Multiply));
 ```
 
-既定値は `BlendMode.Normal` です。何も設定しなければ、これまでどおりの見た目で描画されます。
+既定値は `BlendMode.Normal` です。何も設定しなければ、ノードはこれまでどおりの見た目で描画されます。
+（[フレームバッファ](/guide/graphics/framebuffer) の中身を表示したときの半透明部分だけは、v2.4 で正しい濃さに直りました。）
 
 ## 用意されている合成モード
 
@@ -36,6 +37,15 @@ Root.Add(new Sprite(shadowTexture).Location(100, 120).BlendMode(BlendMode.Multip
 
 合成モードは、`Sprite`・`NineSliceSprite`・`PieSprite`・`DeformedSprite`・`Text`・`Shape`・`Tilemap` で使えます。
 `Container` などのコンテナに設定しても、子ノードには引き継がれません。子ノードそれぞれに設定してください。
+`MaskedContainer` 自身に設定した合成モードも使われず、常に `Normal` で合成されます。
+
+:::note[FrameBuffer や MaskedContainer の中で使うとき]
+`FrameBuffer` や、アルファマスクを使う `MaskedContainer` の子ノードは、画面ではなく、いったん透明なテクスチャに描かれます。
+そのため合成の相手は背後のシーンではなく、そのテクスチャの中身になります。
+
+特に、透明な部分に `Multiply` や `Subtract` で描くと、色が黒になり、黒いシルエットが残ります。
+これらのモードは、描画先に不透明な色がある場所で使ってください。
+:::
 
 :::note[描画回数への影響]
 同じテクスチャを使うスプライトは、まとめて1回で描画 (バッチ描画) されます。
@@ -59,6 +69,11 @@ var lighten = BlendMode.Normal with
 係数は、シェーダーが **premultiplied alpha**（RGB にアルファを掛け済みの色）を出力する前提で指定します。
 Promete の標準シェーダーは、この形式で出力します。
 
+:::note
+`BlendOperation.Min` と `BlendOperation.Max` では、係数が無視されます。
+アルファによる薄まりもかからないため、半透明の部分も、そのままの色で比較されます。
+:::
+
 ## カスタムシェーダーと組み合わせる
 
 [マテリアル](/guide/graphics/shader) を設定したノードにも合成モードを使えます。
@@ -66,8 +81,12 @@ Promete の標準シェーダーは、この形式で出力します。
 
 - 既定では、カスタムシェーダーは **ストレートアルファ**（RGB にアルファを掛けていない色）を出力するものとして扱われます
   - `Normal`・`Add`・`Subtract` は正確に合成されます
-  - `Multiply`・`Screen` は、半透明のピクセルで近似になります
+  - `Multiply`・`Screen` は正しく合成されません。透明な部分でも描画先の色が変わり、透明な部分の RGB によっては、明るくなったり黒く抜けたりします
 - シェーダーが premultiplied alpha を出力する場合は、`WithPremultipliedOutput()` で指定してください。すべての合成モードが正確に合成されます
+
+:::caution
+カスタムシェーダーで `Multiply`・`Screen` を使う場合は、シェーダーを premultiplied alpha の出力に書き換え、`WithPremultipliedOutput()` を指定してください。
+:::
 
 ```csharp
 var shader = ShaderProgram.Create()

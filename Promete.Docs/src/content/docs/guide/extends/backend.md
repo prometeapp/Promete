@@ -97,3 +97,4 @@ var app = PrometeApp.Create()
 
 - 実装の参考として、`OpenGLDesktopBackend` や `HeadlessBackend` のソースコードを参照してください
 - `SetupRenderTextureProvider()` が `null` を返す（またはその実装が登録されない）場合、`FrameBuffer` は使用できません
+- 合成モード (v2.4~) に対応するときの約束は、[レンダリングコマンドの「合成モードに対応する」](/guide/extends/rendercommand) を参照してください

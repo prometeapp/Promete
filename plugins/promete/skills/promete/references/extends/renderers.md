@@ -30,6 +30,7 @@ public class MyNode(Texture2D texture) : Node
             Width = texture.Size.X,
             Height = texture.Size.Y,
             Material = Material,
+            BlendMode = BlendMode, // (v2.4~) ノードの合成モードを反映する
         });
     }
 }
