@@ -310,8 +310,6 @@ public abstract class Node
     {
         var sx = MathF.Sqrt((m.M11 * m.M11) + (m.M12 * m.M12));
 
-        // 回転なしなら対角成分がそのままスケールになる。(-1, 1) のような反転も、そのまま返せる。
-        // X のスケールが 0 の場合は角度が決まらないので、同じ扱いにする。
         if ((m.M12 == 0 && m.M21 == 0) || sx == 0)
         {
             scale = (m.M11, m.M22);
@@ -319,7 +317,6 @@ public abstract class Node
             return;
         }
 
-        // 回転ありの場合、反転は Y に寄せる（(-1, 1) と (1, -1) + 180° は同じ変換）。
         var det = (m.M11 * m.M22) - (m.M12 * m.M21);
         scale = (sx, det / sx);
         angle = Angle.FromRadians(MathF.Atan2(m.M12, m.M11));

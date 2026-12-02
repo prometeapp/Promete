@@ -7,11 +7,6 @@ namespace Promete.Web.Audio;
 /// <summary>
 /// Web Audio へ出力する <see cref="IAudioOutput"/> です。
 /// </summary>
-/// <remarks>
-/// ブラウザでは .NET が単一スレッドなので、専用スレッドでの常駐レンダーはできません。
-/// 代わりに毎フレーム <see cref="PumpAll"/> を呼び、JavaScript 側のキューが一定量を下回ったら
-/// 1 バッファ分を生成して追加します。
-/// </remarks>
 internal sealed partial class WebAudioOutput : IAudioOutput
 {
     private const string Module = PrometeWeb.AudioModule;

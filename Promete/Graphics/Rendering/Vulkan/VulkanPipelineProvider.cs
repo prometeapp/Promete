@@ -939,7 +939,6 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
             RasterizationSamples = SampleCountFlags.Count1Bit,
         };
 
-        // ステンシル書き込みモードではカラーバッファへ書き込まない
         var blendValue = blend ?? BlendMode.Normal;
         var blendAttachment = new PipelineColorBlendAttachmentState
         {

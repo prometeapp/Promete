@@ -41,7 +41,6 @@ internal sealed unsafe class VulkanFrameArena : IDisposable
 
         if (aligned + size > _capacity)
         {
-            // 旧バッファは記録済みコマンドから参照されているため、フレーム完了まで保持する
             _retired.Add((_buffer, _memory));
             var newCapacity = Math.Max(_capacity * 2, aligned + size);
             AllocateBuffer(newCapacity);

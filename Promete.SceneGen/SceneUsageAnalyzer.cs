@@ -188,7 +188,6 @@ public sealed class SceneUsageAnalyzer : DiagnosticAnalyzer
                     }
                     else if (method.Name == "Use" && method.TypeArguments.Length > 0)
                     {
-                        // Use<T>() で手動登録されたシーンは、自動登録されなくても読み込める。
                         _manuallyRegistered.TryAdd(method.TypeArguments[0], 0);
                     }
 
@@ -201,8 +200,6 @@ public sealed class SceneUsageAnalyzer : DiagnosticAnalyzer
             var compilation = context.Compilation;
             var own = compilation.Assembly;
 
-            // UseScenesFrom の指定はエントリアセンブリ側で行うため、実行可能プロジェクトでのみ調べる。
-            // アプリを組み立てていない、または指定先を静的に決められない場合は誤検知を避けて黙る。
             var canTrack =
                 IsExecutable(compilation) && !_creates.IsEmpty && !_hasUnresolvedSceneAssembly;
 
@@ -212,7 +209,6 @@ public sealed class SceneUsageAnalyzer : DiagnosticAnalyzer
                 var scene = load.Scene;
                 var asm = scene.ContainingAssembly;
 
-                // 本体のシーン (DefaultScene) は手動で登録している。
                 if (asm is null || asm.Name == SceneSymbols.CoreAssemblyName)
                     continue;
                 if (_manuallyRegistered.ContainsKey(scene))
@@ -255,7 +251,6 @@ public sealed class SceneUsageAnalyzer : DiagnosticAnalyzer
             if (!canTrack)
                 return;
 
-            // 位置は決定的にしたいので、ソース上で最初の Create() に出す。
             var createLocation = _creates
                 .OrderBy(l => l.SourceTree?.FilePath, System.StringComparer.Ordinal)
                 .ThenBy(l => l.SourceSpan.Start)

@@ -115,7 +115,6 @@ internal class GLDrawTextureBatchedCommandRunner(IGameView view)
             _instanceData[offset + 18] = c.B / 255f;
             _instanceData[offset + 19] = c.A / 255f;
 
-            // UV座標（シェーダー側でmix補間するため、Y反転は不要）
             var uvStart = cmd.Texture.UvStart;
             var uvEnd = cmd.Texture.UvEnd;
             _instanceData[offset + 20] = uvStart.X;

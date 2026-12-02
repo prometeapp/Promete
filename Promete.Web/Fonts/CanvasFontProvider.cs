@@ -5,10 +5,6 @@ namespace Promete.Web.Fonts;
 /// <summary>
 /// Canvas2D でグリフを描画する <see cref="IFontProvider"/> です。
 /// </summary>
-/// <remarks>
-/// ファイルから作るフォントは、事前に JavaScript が FontFace として登録した、絶対パスをファミリー名とするフォントを使います。
-/// システムフォントは、ファミリー名を CSS の font-family としてそのまま使います。
-/// </remarks>
 internal sealed class CanvasFontProvider : IFontProvider
 {
     private const string DefaultFamily = "sans-serif";

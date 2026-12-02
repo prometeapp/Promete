@@ -10,11 +10,6 @@ namespace Promete.Graphics.Fonts;
 /// <summary>
 /// テキストを行に分割し、各グリフの配置位置を決定します。
 /// </summary>
-/// <remarks>
-/// このクラスは <see cref="IGlyphSource" /> が提供する送り幅とメトリクスのみに依存し、
-/// グリフの実体には触れません。そのため、ベクターフォント・ビットマップフォント・外字が
-/// 混在していても同一の処理で行を組み立てられます。
-/// </remarks>
 public static class TextLayoutEngine
 {
     /// <summary>
@@ -83,7 +78,6 @@ public static class TextLayoutEngine
         var initial = new CharAttribute(font.RenderOptions, options.TextColor);
         Array.Fill(attributes, initial);
 
-        // 後に適用された装飾が優先されるよう、解析された順に上書きしていく
         foreach (var decoration in decorations)
         {
             var start = Math.Clamp(decoration.Start, 0, plainText.Length);
@@ -147,7 +141,6 @@ public static class TextLayoutEngine
 
             case "tex":
             {
-                // 置換文字の位置に、名前で登録された外字を差し込む
                 if (string.IsNullOrEmpty(decoration.Attribute))
                     return attribute;
                 if (font.Source is not INamedGlyphSource named)
@@ -219,18 +212,15 @@ public static class TextLayoutEngine
                 continue;
             }
 
-            // 復帰文字は改行文字とあわせて 1 つの改行として扱う
             if (codepoint == '\r')
             {
                 i += length;
                 continue;
             }
 
-            // 外字が割り当てられている場合は、置換文字の代わりにそのグリフを描画する
             var resolved =
                 attribute.SubstituteCodepoint >= 0 ? attribute.SubstituteCodepoint : codepoint;
 
-            // 外字を解決できなかった置換文字は、フォントが字形を持っていても描画しない
             var isUnresolvedPlaceholder =
                 codepoint == PtmlParser.ObjectReplacementCharacter
                 && attribute.SubstituteCodepoint < 0;
@@ -282,7 +272,6 @@ public static class TextLayoutEngine
 
         if (options.KinsokuMode == KinsokuMode.Standard)
         {
-            // 行頭に置けない文字の前、および行末に置けない文字の後では改行しない
             if (IsProhibitedAtLineStart(codepoint) || IsProhibitedAtLineEnd(previous.Codepoint))
                 return false;
         }
@@ -380,13 +369,11 @@ public static class TextLayoutEngine
                 continue;
             }
 
-            // この文字の直前で改行できるかどうかは、溢れ判定より先に確定させる必要がある
             if (item.CanBreakBefore)
                 lastBreak = i;
 
             if (wraps && width > 0 && width + item.Advance > maxWidth)
             {
-                // 改行可能な位置まで巻き戻す。存在しなければ現在位置で強制的に折り返す
                 var breakAt = lastBreak > lineStart ? lastBreak : i;
                 lines.Add(new LineRange(lineStart, breakAt));
 
@@ -568,7 +555,6 @@ public static class TextLayoutEngine
         {
             var options = items[i].Attribute.Options;
 
-            // 既定のサイズと同一であれば、フォントのメトリクスを再取得する必要はない
             if (options.Size.Equals(font.Size) && !isFirst)
                 continue;
 

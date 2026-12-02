@@ -167,7 +167,6 @@ internal sealed unsafe class VulkanDrawTextureBatchedCommandRunner
             : _pipelines.TextureLayout;
         vk.CmdBindPipeline(cmdBuffer, PipelineBindPoint.Graphics, pipeline);
 
-        // プロジェクション行列 (Vulkan は NDC が Y 下向きなので bottom=0, top=height)
         var extent = _ctx.CurrentTargetExtent;
         var projection = Matrix4x4.CreateOrthographicOffCenter(
             0,

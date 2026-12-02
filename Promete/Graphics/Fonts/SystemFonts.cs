@@ -8,10 +8,6 @@ namespace Promete.Graphics.Fonts;
 /// <summary>
 /// 実行環境にインストールされているフォントを検索します。
 /// </summary>
-/// <remarks>
-/// フォントの一覧は初回アクセス時に構築されます。
-/// このクラスに触れないアプリケーションでは、走査のコストは発生しません。
-/// </remarks>
 public static class SystemFonts
 {
     private static readonly Lazy<IReadOnlyList<SystemFontInfo>> LazyFonts = new(() =>

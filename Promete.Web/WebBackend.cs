@@ -15,10 +15,6 @@ namespace Promete.Web;
 /// <summary>
 /// ブラウザ (WebGL2) 上で Promete を動かすバックエンドです。
 /// </summary>
-/// <remarks>
-/// 描画ループは JavaScript (<c>requestAnimationFrame</c>) が持ちます。<see cref="OnStart"/> はループを開始してすぐに戻り、
-/// 以降は毎フレーム <see cref="Frame"/> が呼ばれます。
-/// </remarks>
 internal sealed class WebBackend : GLBackendBase
 {
     private PrometeApp _app = null!;

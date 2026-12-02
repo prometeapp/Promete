@@ -116,7 +116,6 @@ public class GLDrawPieTextureCommandRunner(IGameView view) : CommandRunner<DrawP
             100f
         );
 
-        // パーセント→ラジアン変換（12時方向を0%にするため-90度オフセット）
         var startAngle = ((startPercent / 100.0f * 360.0f) - 90.0f) * MathF.PI / 180.0f;
         var endAngle = ((percent / 100.0f * 360.0f) - 90.0f) * MathF.PI / 180.0f;
 
@@ -274,7 +273,6 @@ public class GLDrawPieTextureCommandRunner(IGameView view) : CommandRunner<DrawP
         gl.BindBuffer(BufferTargetARB.ArrayBuffer, 0);
         gl.BindVertexArray(0);
 
-        // 頂点数を減らすため、インデックスバッファを用意する
         _ebo = gl.GenBuffer();
         Span<uint> indices = [0, 1, 3, 1, 2, 3];
         gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ebo);

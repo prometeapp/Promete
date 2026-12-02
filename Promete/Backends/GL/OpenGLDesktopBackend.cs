@@ -29,13 +29,6 @@ public class OpenGLDesktopBackend : GLBackendBase
     /// <summary>
     /// Silk.NET のバックエンドを明示的に登録する。
     /// </summary>
-    /// <remarks>
-    /// Silk.NET は既定では Assembly.Load でバックエンドのアセンブリ名を探索するが、
-    /// トリマーはその文字列を追えないため、トリム時にはバックエンドのアセンブリが
-    /// まるごと削除され、NativeAOT では探索自体が機能しない。
-    /// 登録順はリフレクション探索と同じ GLFW → SDL に揃えてあるので、
-    /// どのバックエンドが選ばれるかは従来と変わらない。
-    /// </remarks>
     private static void RegisterSilkBackends()
     {
         // いずれも冪等。ShouldLoadFirstPartyPlatforms は二度目の呼び出しで

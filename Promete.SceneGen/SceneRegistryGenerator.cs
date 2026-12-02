@@ -38,7 +38,6 @@ public sealed class SceneRegistryGenerator : IIncrementalGenerator
     /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        // シンボルはインクリメンタル性を壊すので即座に値へ射影する。
         var ownScenes = context
             .SyntaxProvider.CreateSyntaxProvider(
                 static (node, _) => node is ClassDeclarationSyntax { BaseList: not null },
@@ -53,12 +52,10 @@ public sealed class SceneRegistryGenerator : IIncrementalGenerator
             .Select(static (x, _) => x!.Value)
             .Collect();
 
-        // Compilation 全体に依存するため別ノードに切る。
         var referencedScenes = context.CompilationProvider.Select(
             static (compilation, _) => CollectFromReferences(compilation)
         );
 
-        // build/Promete.props の CompilerVisibleProperty 経由で届く。
         var outputType = context.AnalyzerConfigOptionsProvider.Select(
             static (provider, _) =>
                 provider.GlobalOptions.TryGetValue("build_property.OutputType", out var value)
@@ -107,7 +104,6 @@ public sealed class SceneRegistryGenerator : IIncrementalGenerator
     /// </summary>
     private static string BuildFactoryBody(string name, List<ImmutableArray<string>> ctors)
     {
-        // 単一のコンストラクタなら解決失敗時のエラーが具体的な GetRequiredService に任せる。
         if (ctors.Count == 1)
             return $"        return new {name}({Required(ctors[0])});";
 
@@ -131,8 +127,6 @@ public sealed class SceneRegistryGenerator : IIncrementalGenerator
             sb.AppendLine();
         }
 
-        // どれも解決できなかった場合の着地点。引数なしがあればそれ、無ければ引数が
-        // 最も多いものを GetRequiredService で呼んで具体的な例外を投げさせる。
         var last = ctors[ctors.Count - 1];
         sb.Append(
             last.Length == 0
@@ -176,8 +170,6 @@ public sealed class SceneRegistryGenerator : IIncrementalGenerator
                 if (!SceneSymbols.IsRegistrableScene(type))
                     continue;
 
-                // 他アセンブリの internal 型は、そのライブラリ自身の生成コードが登録する
-                // (ライブラリ側のビルドで可視性の問題は報告される) ため、ここでは無視する。
                 if (!SceneSymbols.IsExternallyVisible(type))
                     continue;
 
@@ -195,7 +187,6 @@ public sealed class SceneRegistryGenerator : IIncrementalGenerator
         string? outputType
     )
     {
-        // 実行可能プロジェクトでのみ参照アセンブリ分を集約する。ライブラリは自分の分だけ。
         var isExecutable = outputType is "Exe" or "WinExe";
 
         var registrable = new List<SceneInfo>();

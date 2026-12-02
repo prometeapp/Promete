@@ -105,7 +105,6 @@ public class Container : ContainableNode, IEnumerable<Node>
             return;
         _isLayoutDirty = true;
 
-        // 自分のサイズが変わる可能性があるので、祖先の AutoSize にも伝える
         NotifyLayoutChanged();
     }
 

@@ -57,7 +57,6 @@ internal sealed unsafe class VulkanMaskedContainerHelper(
         using var capture = rt.BeginCapture(Color.Transparent);
 
         // 子要素を相対座標でレンダリングするため、一時的にMaskedContainerの変換を除去
-        // (GL と異なり Vulkan の RT は top-down のため Y 反転は不要)
         var originalLocation = container.Location;
         var originalAngle = container.Angle;
         var originalScale = container.Scale;

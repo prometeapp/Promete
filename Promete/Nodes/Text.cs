@@ -8,10 +8,6 @@ namespace Promete.Nodes;
 /// <summary>
 /// テキストを表示するノード
 /// </summary>
-/// <remarks>
-/// テキストはグリフ単位でグリフアトラスから読み出して描画されます。
-/// 内容を変更してもテクスチャは再生成されず、レイアウトのみが再計算されます。
-/// </remarks>
 public class Text : Node
 {
     private string _content;
@@ -294,7 +290,6 @@ public class Text : Node
 
         var atlas = PrometeApp.Current.GlyphAtlas;
 
-        // 縁取りは全文字分を先に描く。文字ごとに重ねると、隣の文字の本体が縁に隠れてしまう
         if (Options.BorderColor is { } borderColor && Options.BorderThickness > 0)
         {
             foreach (var placed in Layout.Glyphs)

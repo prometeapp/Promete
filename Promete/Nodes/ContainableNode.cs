@@ -57,7 +57,6 @@ public abstract class ContainableNode : Node
             children[i].Update();
         }
 
-        // 破棄された子ノードを削除
         for (var i = children.Count - 1; i >= 0; i--)
         {
             if (!children[i].IsDestroyed)
@@ -101,7 +100,6 @@ public abstract class ContainableNode : Node
 
     protected void SortChildrenIfNeeded()
     {
-        // ソートが要求されている場合、ソートを行う
         if (!_isSortingRequested)
             return;
         SortedChildren = children.OrderBy(c => c.ZIndex).ToArray();

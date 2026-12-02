@@ -5,9 +5,6 @@ namespace Promete.Audio;
 /// <summary>
 /// 音声の出力先を提供するインターフェースです。
 /// </summary>
-/// <remarks>
-/// <see cref="AudioPlayer"/> は、実行中のバックエンドが提供する実装 (<see cref="Backends.BackendBase.SetupAudioProvider"/>) を使って音声を出力します。
-/// </remarks>
 public interface IAudioProvider
 {
     /// <summary>

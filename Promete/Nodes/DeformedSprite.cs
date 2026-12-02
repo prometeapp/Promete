@@ -189,7 +189,6 @@ public class DeformedSprite : Node
             || !BlendMode.Equals(_cachedCommand.BlendMode)
         )
         {
-            // 頂点は Location 原点の座標なので、ModelMatrix に含まれるピボット分のずれを戻してから変換する
             var pivot = Pivot;
             var offset = new Vector2(pivot.X * _size.X, pivot.Y * _size.Y);
             var matrix = ModelMatrix;
@@ -229,7 +228,6 @@ public class DeformedSprite : Node
         _bottomRight = bottomRight;
         _cachedCommand = null;
 
-        // 頂点を囲む矩形から、サイズとピボットの基準を求める
         var minX = MathF.Min(
             MathF.Min(topLeft.X, topRight.X),
             MathF.Min(bottomLeft.X, bottomRight.X)

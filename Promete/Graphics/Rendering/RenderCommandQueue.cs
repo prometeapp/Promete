@@ -93,8 +93,6 @@ public class RenderCommandQueue
     {
         var parent = _trimStack.TryPeek(out var p) ? p : new TrimState(0, 0, 0, 0, false);
 
-        // Size の矩形の四隅をワールド座標へ変換し、その外接矩形をトリム矩形とする。
-        // ピボット・反転・回転を ModelMatrix 一つで扱える。
         var w = node.Size.X;
         var h = node.Size.Y;
         var m = node.ModelMatrix;
@@ -113,9 +111,6 @@ public class RenderCommandQueue
             (int)MathF.Ceiling(maxY) - left.Y
         );
 
-        // 原点を 0 にクランプする際は、切り詰めた分だけサイズも縮める。
-        // 縮めないと可視領域がはみ出した量だけ右下へ広がり、
-        // 入れ子トリムの積集合にもその過大な領域が漏れる。
         if (left.X < 0)
         {
             size.X += left.X;
@@ -134,19 +129,16 @@ public class RenderCommandQueue
         if (left.Y + size.Y > ctx.WindowSize.Y)
             size.Y = ctx.WindowSize.Y - left.Y;
 
-        // 完全に画面外へ出た場合は負になりうるため、0 で下限を取る
         if (size.X < 0)
             size.X = 0;
         if (size.Y < 0)
             size.Y = 0;
 
-        // 座標は左上原点で保持する。バックエンド固有の変換（GL の左下原点への Y 反転など）はランナー側で行う
         var sx = (float)left.X;
         var sy = (float)left.Y;
         var sw = (float)size.X;
         var sh = (float)size.Y;
 
-        // 親のトリムが有効なら積集合を取る
         if (parent.Enabled)
         {
             var right = Math.Min(sx + sw, parent.X + parent.Width);
@@ -236,8 +228,6 @@ public class RenderCommandQueue
     /// </summary>
     public void ProcessAndFlush()
     {
-        // ローカルキャプチャすることで、ランナー内でPushScope/PopScopeAndFlushが
-        // 呼ばれても外側のイテレーションに影響しない
         var commands = _commands;
         foreach (var cmd in commands)
         {

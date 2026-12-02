@@ -7,10 +7,6 @@ namespace Promete.Graphics.Fonts;
 /// <summary>
 /// 複数のグリフソースを先頭から順に探索する、フォールバックチェーンを表します。
 /// </summary>
-/// <remarks>
-/// 外字の差し込み、欧文フォントに対する和文フォントの補完、絵文字フォントの合成は、
-/// いずれもチェーンのどこにソースを差し込むかの違いでしかありません。
-/// </remarks>
 public sealed class CompositeGlyphSource : IGlyphSource, INamedGlyphSource
 {
     private readonly IGlyphSource[] _sources;
@@ -54,10 +50,6 @@ public sealed class CompositeGlyphSource : IGlyphSource, INamedGlyphSource
     public IGlyphSource MetricsSource => _metricsSource;
 
     /// <inheritdoc />
-    /// <remarks>
-    /// グリフは実際に供給したソースの ID でキャッシュされるため、
-    /// この値がアトラスのキーに使われることはありません。
-    /// </remarks>
     public int SourceId { get; }
 
     /// <summary>
@@ -66,10 +58,6 @@ public sealed class CompositeGlyphSource : IGlyphSource, INamedGlyphSource
     public IReadOnlyList<IGlyphSource> Sources => _sources;
 
     /// <inheritdoc />
-    /// <remarks>
-    /// 行の高さは <see cref="MetricsSource" /> を基準とします。
-    /// 外字を差し込んでも行の高さが変わらないようにするためです。
-    /// </remarks>
     public FontMetrics GetMetrics(in GlyphRenderOptions options)
     {
         return _metricsSource.GetMetrics(options);

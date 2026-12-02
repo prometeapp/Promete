@@ -67,7 +67,6 @@ internal sealed unsafe class VulkanMaterialSystem : IDisposable
                 _slots[slotKey] = slot;
             }
 
-            // Uniform 値をオフセットに従って書き込む
             foreach (var (name, value) in material.Uniforms)
             {
                 if (!block.MemberOffsets.TryGetValue(name, out var offset))

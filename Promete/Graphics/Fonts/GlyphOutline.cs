@@ -5,19 +5,11 @@ namespace Promete.Graphics.Fonts;
 /// <summary>
 /// グリフの縁取りを生成します。
 /// </summary>
-/// <remarks>
-/// 縁取りはラスタライズ後のアルファを膨張させて求めるため、
-/// アウトラインを持たないビットマップフォントや外字に対しても同じように適用できます。
-/// </remarks>
 internal static class GlyphOutline
 {
     /// <summary>
     /// グリフを指定した太さだけ太らせた画像を生成します。
     /// </summary>
-    /// <remarks>
-    /// 生成される画像は本体を覆う大きさになります。
-    /// 縁取りを描画したうえに本体を重ねることで、縁取り付きの文字になります。
-    /// </remarks>
     public static GlyphBitmap Create(in GlyphBitmap source, int thickness)
     {
         if (thickness <= 0 || source.IsEmpty)

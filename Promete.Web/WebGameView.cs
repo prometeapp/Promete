@@ -10,10 +10,6 @@ namespace Promete.Web;
 /// <summary>
 /// ブラウザの canvas を画面とする <see cref="IGLGameView"/> です。
 /// </summary>
-/// <remarks>
-/// <see cref="Size"/>、<see cref="Scale"/>、<see cref="Title"/> は、canvas とドキュメントに反映します。
-/// canvas の描画バッファは <c>Size * Scale</c> で、拡大はピクセルを保ったまま行います。
-/// </remarks>
 internal sealed class WebGameView : IGLGameView
 {
     private readonly string _canvasSelector;

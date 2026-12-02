@@ -7,9 +7,6 @@ namespace Promete.Graphics.Fonts.FreeType;
 /// <summary>
 /// FreeType とシステムフォントを用いる、既定の <see cref="IFontProvider"/> の実装です。
 /// </summary>
-/// <remarks>
-/// グリフの供給元のキャッシュをプロセス全体で共有するため、<see cref="Shared"/> の 1 つのインスタンスだけを使います。
-/// </remarks>
 internal sealed class FreeTypeFontProvider : IFontProvider
 {
     private readonly Dictionary<(string Path, int FaceIndex), IGlyphSource> _sourceCache = new();
@@ -64,7 +61,6 @@ internal sealed class FreeTypeFontProvider : IFontProvider
         if (SystemFonts.TryGetFirst(EnumerateDefaultFamilies(), FontStyle.Normal, out var info))
             return info;
 
-        // 候補がいずれも見つからない環境では、最初に見つかったフォントで代用する
         return SystemFonts.Fonts.Count > 0
             ? SystemFonts.Fonts[0]
             : throw new FontException("利用できるフォントが見つかりませんでした。");
@@ -100,7 +96,6 @@ internal sealed class FreeTypeFontProvider : IFontProvider
         bool isAntialiased
     )
     {
-        // 要求されたスタイルの字形が存在する場合、重ねて合成する必要はない
         var resolvedStyle = info.Style == style ? FontStyle.Normal : style;
         return Font.FromGlyphSource(
             GetOrLoadSource(info.Path, info.FaceIndex),

@@ -44,7 +44,6 @@ internal sealed unsafe class VulkanDrawDeformedTextureCommandRunner(
         Span<uint> indices = stackalloc uint[DeformedQuadHelper.IndexCount];
         DeformedQuadHelper.Build(command, vertices, indices);
 
-        // 頂点はワールド座標なので、投影行列だけを掛ける
         var extent = ctx.CurrentTargetExtent;
         var projection = Matrix4x4.CreateOrthographicOffCenter(
             0,
@@ -128,7 +127,6 @@ internal sealed unsafe class VulkanDrawDeformedTextureCommandRunner(
         if (useCustom)
             materials.Apply(cmd, material!, layout);
 
-        // 頂点は毎回変わりうるので、フレーム用のアリーナに積む
         var (vertexBuffer, vertexOffset) = ctx.CurrentArena.Push<float>(vertices);
         var (indexBuffer, indexOffset) = ctx.CurrentArena.Push<uint>(indices);
         vk.CmdBindVertexBuffers(cmd, 0, 1, in vertexBuffer, in vertexOffset);

@@ -61,8 +61,6 @@ internal sealed unsafe class VulkanContext : IDisposable
 
     private Semaphore[] _imageAvailableSemaphores = [];
 
-    // プレゼントの完了は取得 (Acquire) でしか分からないため、フレームスロット単位で使い回すと
-    // プレゼントエンジンが待機中のセマフォを再度シグナルしてしまう。スワップチェーンイメージごとに持つ
     private Semaphore[] _renderFinishedSemaphores = [];
     private Fence[] _inFlightFences = [];
 
@@ -189,7 +187,6 @@ internal sealed unsafe class VulkanContext : IDisposable
         var fence = _inFlightFences[_currentFrame];
         vk.WaitForFences(_device, 1, in fence, true, ulong.MaxValue);
 
-        // このスロットの前回フレームが完了したので、遅延破棄を実行
         FlushDeferredDestroys(_currentFrame);
         _arenas[_currentFrame].Reset();
 
@@ -238,11 +235,9 @@ internal sealed unsafe class VulkanContext : IDisposable
         var vk = Vk;
         var cmd = _commandBuffers[_currentFrame];
 
-        // ブリットが行われなかった場合でも、スワップチェーンイメージをプレゼント可能な状態にする
         if (!_swapchainPassDone)
             BeginSwapchainPass(Color.Black);
 
-        // スワップチェーンパスは ImGui 等のオーバーレイ描画のためフレーム終了まで開いたままにしている
         if (_swapchainPassActive)
             EndSwapchainPass();
 
@@ -740,7 +735,6 @@ internal sealed unsafe class VulkanContext : IDisposable
         vk.DestroyDevice(_device, null);
         _khrSurface.DestroySurface(_instance, _surface, null);
 
-        // フックが確保したリソースはインスタンスより先に解放させる
         _hook?.OnInstanceDestroying(vk, _instance);
 
         vk.DestroyInstance(_instance, null);
@@ -836,7 +830,6 @@ internal sealed unsafe class VulkanContext : IDisposable
         var left = Math.Max(0, rect.Offset.X);
         var top = Math.Max(0, rect.Offset.Y);
 
-        // 元の右端・下端を保ったままターゲット内へクリップする
         var right = Math.Min((long)rect.Offset.X + rect.Extent.Width, extent.Width);
         var bottom = Math.Min((long)rect.Offset.Y + rect.Extent.Height, extent.Height);
 
@@ -876,7 +869,6 @@ internal sealed unsafe class VulkanContext : IDisposable
 
         var surfaceExtensions = _window.VkSurface!.GetRequiredExtensions(out var extensionCount);
 
-        // フックが要求するレイヤーのうち、実際に利用できるものだけを有効化する
         var enabledLayers = FilterAvailableLayers(_hook?.GetRequestedLayers());
         var layersPtr =
             enabledLayers.Length > 0 ? (byte**)SilkMarshal.StringArrayToPtr(enabledLayers) : null;
@@ -885,7 +877,6 @@ internal sealed unsafe class VulkanContext : IDisposable
         for (var i = 0u; i < extensionCount; i++)
             extensions.Add(SilkMarshal.PtrToString((nint)surfaceExtensions[i])!);
 
-        // レイヤーが 1 つも有効にならなかった場合、付随する拡張も不要
         if (enabledLayers.Length > 0 && _hook is not null)
         {
             foreach (var extension in _hook.GetRequestedExtensions())
@@ -996,8 +987,6 @@ internal sealed unsafe class VulkanContext : IDisposable
             vk.EnumeratePhysicalDevices(_instance, ref deviceCount, p);
         }
 
-        // グラフィックスとプレゼントを両方サポートするキューファミリーを持つデバイスを選ぶ。
-        // ディスクリート GPU を優先する。
         PhysicalDevice? fallback = null;
         uint fallbackQueueFamily = 0;
 
@@ -1232,7 +1221,6 @@ internal sealed unsafe class VulkanContext : IDisposable
 
     private PresentModeKHR ChoosePresentMode()
     {
-        // VSync 有効時、または非対応環境では FIFO（常にサポートされる）
         if (_window.VSync)
             return PresentModeKHR.FifoKhr;
 
@@ -1284,7 +1272,6 @@ internal sealed unsafe class VulkanContext : IDisposable
 
     private void ChooseStencilFormat()
     {
-        // 環境によってサポートが異なるため、利用可能なステンシル付きフォーマットを選択する
         Span<Format> candidates = [Format.D24UnormS8Uint, Format.D32SfloatS8Uint];
         foreach (var format in candidates)
         {
@@ -1363,7 +1350,6 @@ internal sealed unsafe class VulkanContext : IDisposable
     {
         var attachments = stackalloc AttachmentDescription[2];
 
-        // カラーアタッチメント (サンプリングを単純化するため General レイアウトを維持)
         attachments[0] = new AttachmentDescription
         {
             Format = OffscreenFormat,
@@ -1376,7 +1362,6 @@ internal sealed unsafe class VulkanContext : IDisposable
             FinalLayout = ImageLayout.General,
         };
 
-        // ステンシルアタッチメント (パス中断/再開をまたいで保持するため Load/Store)
         attachments[1] = new AttachmentDescription
         {
             Format = StencilFormat,
@@ -1403,8 +1388,6 @@ internal sealed unsafe class VulkanContext : IDisposable
         const PipelineStageFlags stencilStages =
             PipelineStageFlags.EarlyFragmentTestsBit | PipelineStageFlags.LateFragmentTestsBit;
 
-        // 開始依存: 前段の描画/読み取り完了を待つ
-        // 終了依存: パス完了後のフラグメントシェーダー/転送からの読み取りを同期する
         var dependencies = stackalloc SubpassDependency[2];
         dependencies[0] = new SubpassDependency
         {

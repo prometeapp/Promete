@@ -62,7 +62,6 @@ public class MaskedContainer : Container
 
     public override void Collect(RenderCommandQueue queue, RenderContext ctx)
     {
-        // マスクなしの場合は通常のコンテナとして収集
         if (MaskTexture is not { } maskTexture)
         {
             base.Collect(queue, ctx);
@@ -79,8 +78,6 @@ public class MaskedContainer : Container
                     Context = ctx,
                 }
             );
-
-            // BeginAlphaMaskCommandRunner が内部で子要素のレンダリングまで完結させる
         }
         else
         {

@@ -38,7 +38,6 @@ public class GLDrawDeformedTextureCommandRunner(IGameView view)
         Span<uint> indices = stackalloc uint[DeformedQuadHelper.IndexCount];
         DeformedQuadHelper.Build(command, vertices, indices);
 
-        // 頂点はワールド座標なので、モデル行列は単位行列でよい
         var modelMatrix = Matrix4x4.Identity;
         var viewport = GLHelper.GetViewport(gl);
         var projectionMatrix = Matrix4x4.CreateOrthographicOffCenter(
@@ -86,7 +85,6 @@ public class GLDrawDeformedTextureCommandRunner(IGameView view)
             gl.Uniform1(_uPremultipliedInput, command.Texture.IsPremultiplied ? 1 : 0);
         }
 
-        // 頂点は毎回変わりうるので、描画のたびに書き込む
         gl.BindVertexArray(_vao);
         gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
         gl.BufferData<float>(BufferTargetARB.ArrayBuffer, vertices, BufferUsageARB.DynamicDraw);
@@ -163,7 +161,6 @@ public class GLDrawDeformedTextureCommandRunner(IGameView view)
         );
         gl.EnableVertexAttribArray(1);
 
-        // インデックスバッファは VAO に紐付ける
         _ebo = gl.GenBuffer();
         gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ebo);
 

@@ -99,7 +99,6 @@ public sealed class Mouse(PrometeApp app, InputProvider inputProvider) : IInitia
 
     private void UpdateMouseDevice()
     {
-        // 現在使用中のマウスが切断された場合、イベントを解除する
         if (_mouse is { IsConnected: false })
         {
             _mouse.Click -= OnMouseClick;
@@ -109,7 +108,6 @@ public sealed class Mouse(PrometeApp app, InputProvider inputProvider) : IInitia
             _mouse = null;
         }
 
-        // マウスが存在しない場合、取得を試みる
         if (_mouse == null)
             TryFindMouse();
     }

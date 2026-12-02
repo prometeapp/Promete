@@ -48,7 +48,6 @@ internal sealed unsafe class VulkanDrawPrimitiveCommandRunner(
         var halfWidth = extent.Width / 2f;
         var halfHeight = extent.Height / 2f;
 
-        // ワールド座標 → Vulkan NDC (Y 下向きのため、GL 向け変換の Y を反転)
         Span<float> vertices = stackalloc float[worldVertices.Length * 2];
         for (var i = 0; i < worldVertices.Length; i++)
         {
@@ -86,7 +85,6 @@ internal sealed unsafe class VulkanDrawPrimitiveCommandRunner(
 
         vk.CmdBindVertexBuffers(cmd, 0, 1, in buffer, in offset);
 
-        // 矩形はインデックスを利用して 2 トライアングルで描画する
         if (type == ShapeType.Rect)
         {
             Span<uint> indices = [0, 1, 2, 0, 2, 3];
@@ -113,7 +111,6 @@ internal sealed unsafe class VulkanDrawPrimitiveCommandRunner(
         var vk = ctx.Vk;
         var cmd = ctx.CurrentCommandBuffer;
 
-        // LineLoop は Vulkan に無いため、先頭頂点を末尾に足して LineStrip で閉じる
         Span<float> looped = stackalloc float[vertices.Length + 2];
         vertices.CopyTo(looped);
         looped[^2] = vertices[0];

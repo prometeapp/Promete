@@ -125,7 +125,6 @@ public class StackContainer : Container
     {
         var isVertical = Direction == StackDirection.Vertical;
 
-        // 各子ノードの外接矩形を求め、交差軸方向の最大幅を決める
         var count = Count;
         var mins = new Vector2[count];
         var maxs = new Vector2[count];
@@ -137,7 +136,6 @@ public class StackContainer : Container
             crossMax = MathF.Max(crossMax, isVertical ? extent.X : extent.Y);
         }
 
-        // 外接矩形の左上が目標位置に来るよう、子ノードの Location をずらす
         var crossStart = isVertical ? Padding.Left : Padding.Top;
         var mainStart = isVertical ? Padding.Top : Padding.Left;
         var cursor = (float)mainStart;
@@ -162,7 +160,6 @@ public class StackContainer : Container
             cursor += (isVertical ? extent.Y : extent.X) + Gap;
         }
 
-        // 末尾の gap は含めない
         var mainContent = count == 0 ? 0f : cursor - Gap - mainStart;
         var width = isVertical ? crossMax : mainContent;
         var height = isVertical ? mainContent : crossMax;

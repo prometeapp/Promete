@@ -74,14 +74,12 @@ public class Tilemap(
         if (_tiles.Count == 0)
             return TilemapRenderingMode.RenderAll;
 
-        // 行列が潰れていて何も映らない場合は、Scan で何も描かない
         if (!TryGetVisibleTileRange(ctx, out var min, out var max))
             return TilemapRenderingMode.Scan;
 
         // 画面に映る範囲のマス数（ScanAndCollect と同じ範囲）
         var viewCells = (long)(max.X - min.X + 1) * (max.Y - min.Y + 1);
 
-        // タイル数がマス数以下なら全描画でも走査量は変わらないため、RenderAll を選ぶ
         return _tiles.Count <= viewCells
             ? TilemapRenderingMode.RenderAll
             : TilemapRenderingMode.Scan;
@@ -92,7 +90,6 @@ public class Tilemap(
         if (!TryGetVisibleTileRange(ctx, out var min, out var max))
             return;
 
-        // 登録済みタイルの範囲に絞る。極端に縮小された場合でも、ループが膨らまない。
         var x0 = Math.Max(min.X, _minTileX);
         var x1 = Math.Min(max.X, _maxTileX);
         var y0 = Math.Max(min.Y, _minTileY);
@@ -133,7 +130,6 @@ public class Tilemap(
             hi = Vector2.Max(hi, p);
         }
 
-        // 端数やピクセルスナップの誤差のため、上下左右に 1 タイルずつ余白を取る
         min = (ToTileIndex(lo.X, TileSize.X) - 1, ToTileIndex(lo.Y, TileSize.Y) - 1);
         max = (ToTileIndex(hi.X, TileSize.X) + 1, ToTileIndex(hi.Y, TileSize.Y) + 1);
         return true;
@@ -141,7 +137,6 @@ public class Tilemap(
 
     private static int ToTileIndex(float position, int tileSize)
     {
-        // int の範囲を超えるとキャストが不定になるため、先に丸める
         return (int)Math.Clamp(MathF.Floor(position / tileSize), -1e9f, 1e9f);
     }
 
@@ -200,9 +195,6 @@ public class Tilemap(
         if (tile == null)
         {
             _tiles.Remove(point);
-
-            // バウンディングボックスの縮小は O(n) スキャンが必要なため省略。
-            // 保守的に大きめに保つことで Scan が過剰選択されることがあるが常に安全。
         }
         else
         {

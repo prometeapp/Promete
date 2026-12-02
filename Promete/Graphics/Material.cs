@@ -57,7 +57,6 @@ public sealed class Material : IEquatable<Material>
     /// <inheritdoc/>
     public override int GetHashCode()
     {
-        // Shader は参照ハッシュ、Uniform は XOR で順序非依存
         var h = RuntimeHelpers.GetHashCode(Shader);
         foreach (var (k, v) in _uniforms)
             h ^= HashCode.Combine(k, v);

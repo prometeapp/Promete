@@ -6,10 +6,6 @@ namespace Promete.Graphics.Rendering;
 /// <summary>
 /// <see cref="DrawDeformedTextureCommand"/> の頂点データを組み立てるヘルパーです。
 /// </summary>
-/// <remarks>
-/// 凸四角形では、対角線の交点から各頂点の同次座標 q を求め、射影補間 (uv / q) で継ぎ目なくテクスチャを貼ります。<br />
-/// 凹四角形・辺が交差する四角形・退化した四角形では q をすべて 1 とし、2つの三角形によるアフィン補間にします。
-/// </remarks>
 internal static class DeformedQuadHelper
 {
     /// <summary>1頂点あたりの float 数 (x, y, u*q, v*q, q)。</summary>
@@ -70,7 +66,6 @@ internal static class DeformedQuadHelper
 
         if (splitByTopLeft)
         {
-            // TL–BR の対角線で分割する
             indices[0] = 0;
             indices[1] = 1;
             indices[2] = 3;
@@ -80,7 +75,6 @@ internal static class DeformedQuadHelper
         }
         else
         {
-            // TR–BL の対角線で分割する
             indices[0] = 0;
             indices[1] = 1;
             indices[2] = 2;
@@ -103,7 +97,6 @@ internal static class DeformedQuadHelper
         Vector bottomRight
     )
     {
-        // 対角線 TL→BR (r) と TR→BL (s) の交点を、それぞれの媒介変数 t, u で求める
         var r = bottomRight - topLeft;
         var s = bottomLeft - topRight;
         var denom = Cross(r, s);
@@ -116,15 +109,12 @@ internal static class DeformedQuadHelper
         var tInside = t is > 0 and < 1;
         var uInside = u is > 0 and < 1;
 
-        // 両方の対角線上で交わるなら凸四角形
         if (tInside && uInside)
         {
             var q = new QuadQ(1 / (1 - t), 1 / (1 - u), 1 / u, 1 / t);
             return (q, true);
         }
 
-        // 凹四角形では、反射頂点を通る対角線だけが内側にある。
-        // その対角線の延長線上で、もう一方の対角線と交わる。
         return (QuadQ.Affine, !tInside || uInside);
     }
 

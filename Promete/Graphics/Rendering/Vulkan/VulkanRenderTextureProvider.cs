@@ -36,7 +36,6 @@ internal sealed unsafe class VulkanRenderTextureProvider(
         if (target.Extent.Width == (uint)newSize.X && target.Extent.Height == (uint)newSize.Y)
             return;
 
-        // 使用中リソースを差し替えるため、デバイスの完了を待つ
         ctx.WaitIdle();
         DestroyTargetResources(target);
 
@@ -108,7 +107,6 @@ internal sealed unsafe class VulkanRenderTextureProvider(
                 | ImageUsageFlags.TransferSrcBit
         );
 
-        // レンダーパスの initialLayout (General) に合わせて遷移しておく
         ctx.ExecuteOneTime(cmd =>
             ctx.TransitionImageLayout(
                 cmd,

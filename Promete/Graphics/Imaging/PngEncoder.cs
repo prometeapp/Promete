@@ -30,7 +30,6 @@ internal static class PngEncoder
         header[12] = 0; // インターレースなし
         WriteChunk(stream, "IHDR"u8, header);
 
-        // 各行の先頭にフィルタータイプ 0 (None) を付けて zlib 圧縮する
         using var compressed = new MemoryStream();
         using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal, true))
         {

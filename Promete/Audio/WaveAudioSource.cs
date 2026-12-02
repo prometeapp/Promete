@@ -104,7 +104,6 @@ public class WaveAudioSource : IAudioSource
         reader.ReadInt16(); // block align
         int bitsPerSample = reader.ReadInt16();
 
-        // 拡張とかあったりなかったりするらしい
         if (size - 16 > 0)
             reader.ReadBytes(size - 16);
 
@@ -159,7 +158,6 @@ public class WaveAudioSource : IAudioSource
         switch (bitsPerSample)
         {
             case 8:
-                // 8bit waveは符号なし、中心値128
                 for (var i = 0; i < sampleCount; i++)
                     result[i] = (rawData[i] - 128) / 128f;
                 break;
@@ -178,7 +176,6 @@ public class WaveAudioSource : IAudioSource
                 {
                     var offset = i * 3;
 
-                    // リトルエンディアンの24bit符号付き整数を、上位バイトへ詰めてから8bit分算術シフトし符号拡張する
                     var sample =
                         (rawData[offset] << 8)
                         | (rawData[offset + 1] << 16)

@@ -24,7 +24,6 @@ public class GLEndTrimCommandRunner(IGameView view) : CommandRunner<EndTrimComma
             return;
         }
 
-        // コマンドの座標は左上原点。GL の Scissor は左下原点なので Y を反転する
         var viewportHeight = GLHelper.GetViewport(gl).Y;
         var flippedY = viewportHeight - command.Y - command.Height;
 

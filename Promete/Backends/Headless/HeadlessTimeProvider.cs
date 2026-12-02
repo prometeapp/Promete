@@ -28,7 +28,6 @@ public class HeadlessTimeProvider : ITimeProvider
         DeltaTime = (float)delta * TimeScale;
         TotalFrame++;
 
-        // 1秒間に処理されたフレーム数を数え、区切りごとに FPS / UPS として反映する
         _frameCount++;
         _elapsedTime += (float)delta;
         if (_elapsedTime >= CountingInterval)

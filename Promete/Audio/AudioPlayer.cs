@@ -140,7 +140,6 @@ public class AudioPlayer : IDisposable
     /// </summary>
     public int TimeInSamples
     {
-        // 再生中のとき、出力段の未再生キュー分を差し引いた「実際に聴こえている位置」を返す
         get =>
             IsPlaying
                 ? (int)
@@ -155,7 +154,6 @@ public class AudioPlayer : IDisposable
             var clamped = Math.Max(0, value);
             if (!IsPlaying)
             {
-                // 再生していないときの設定は、次回再生時の開始位置として保持する（クランプは再生開始時に行う）
                 _requestedStartFrames = clamped;
                 return;
             }
@@ -163,7 +161,6 @@ public class AudioPlayer : IDisposable
             var max = LengthInSamples > 0 ? LengthInSamples - 1 : clamped;
             _pipeline.Seek(Math.Clamp(clamped, 0, Math.Max(0, max)));
 
-            // シーク前の音声が未再生キューに残ったまま鳴り続けないよう、即座に破棄して反映する
             _output.Flush();
         }
     }
@@ -245,7 +242,6 @@ public class AudioPlayer : IDisposable
     /// <param name="loop">ループ開始位置（サンプル単位）。ループ再生を行わない場合は<c>null</c>を指定します。</param>
     public void Play(IAudioSource source, int? loop = null)
     {
-        // 前の再生を await しているタスクは、差し替え時点で完了扱いにする
         _playCompletion?.TrySetResult();
 
         var startFrames = _requestedStartFrames ?? 0;
@@ -255,7 +251,6 @@ public class AudioPlayer : IDisposable
         _playCompletion = new TaskCompletionSource();
         _pipeline.Play(source, loop, startFrames);
 
-        // 先行キュー済みの無音バッファを破棄し、再生開始の遅延を最小化する
         _output.Flush();
     }
 
@@ -319,7 +314,6 @@ public class AudioPlayer : IDisposable
         }
         catch (Exception e)
         {
-            // fire-and-forget のため、例外が未観測のままプロセスを落とさないよう握りつぶしてログに残す
             System.Diagnostics.Debug.WriteLine($"AudioPlayer.PlayOneShot failed: {e}");
         }
     }

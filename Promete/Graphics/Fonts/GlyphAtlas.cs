@@ -6,10 +6,6 @@ namespace Promete.Graphics.Fonts;
 /// <summary>
 /// ラスタライズされたグリフを 1 枚の大きなテクスチャへ集約して管理します。
 /// </summary>
-/// <remarks>
-/// 同一ページ上のグリフは同じテクスチャハンドルを共有するため、
-/// <see cref="Rendering.RenderCommandQueue" /> によって 1 回の描画命令にまとめられます。
-/// </remarks>
 public sealed class GlyphAtlas(TextureFactoryBase factory, int pageSize = 1024) : IDisposable
 {
     /// <summary>
@@ -25,12 +21,6 @@ public sealed class GlyphAtlas(TextureFactoryBase factory, int pageSize = 1024) 
     /// <summary>
     /// 確保するページ数の上限を取得または設定します。
     /// </summary>
-    /// <remarks>
-    /// アトラスは使われなくなったグリフを個別には解放しません。
-    /// フォントサイズを連続的に変化させるなど、
-    /// キャッシュキーの種類が際限なく増える使い方をした場合に備え、
-    /// ページ数がこの値を超えたらアトラス全体を作り直します。
-    /// </remarks>
     public int MaxPages { get; set; } = 8;
 
     /// <summary>
@@ -67,11 +57,6 @@ public sealed class GlyphAtlas(TextureFactoryBase factory, int pageSize = 1024) 
     /// <summary>
     /// ページ数が上限を超えている場合に、アトラスを作り直します。
     /// </summary>
-    /// <remarks>
-    /// 描画の途中でページを解放すると、発行済みの描画命令が
-    /// 解放されたテクスチャを参照してしまいます。
-    /// そのため実際の解放はフレームの境界まで遅延されます。
-    /// </remarks>
     public void TrimIfNeeded()
     {
         if (!_isTrimRequested)
@@ -109,7 +94,6 @@ public sealed class GlyphAtlas(TextureFactoryBase factory, int pageSize = 1024) 
     /// </summary>
     private GlyphEntry Allocate(in GlyphBitmap bitmap)
     {
-        // ページに収まらない巨大なグリフは、専用のテクスチャとして確保します。
         if (bitmap.Size.X > pageSize || bitmap.Size.Y > pageSize)
         {
             var dedicated = factory.Create(bitmap.Pixels, bitmap.Size);
@@ -123,8 +107,6 @@ public sealed class GlyphAtlas(TextureFactoryBase factory, int pageSize = 1024) 
                 return Write(page, position, bitmap);
         }
 
-        // 上限に達していても、このフレームの描画に必要なページは確保する。
-        // 解放は TrimIfNeeded によってフレームの境界まで遅延させる
         if (_pages.Count + 1 >= MaxPages)
             _isTrimRequested = true;
 
@@ -147,7 +129,6 @@ public sealed class GlyphAtlas(TextureFactoryBase factory, int pageSize = 1024) 
             (float)(position.Y + bitmap.Size.Y) / pageSize
         );
 
-        // アトラス上の部分領域であるため、個別に破棄されないテクスチャとして生成します。
         var texture = new Texture2D(
             page.Texture.Handle,
             bitmap.Size,
@@ -189,7 +170,6 @@ public sealed class GlyphAtlas(TextureFactoryBase factory, int pageSize = 1024) 
             if (_shelfY == int.MaxValue)
                 return false;
 
-            // 現在のシェルフに幅が残っていなければ、次のシェルフへ移動します。
             if (_cursorX + size.X > pageSize)
             {
                 _shelfY += _shelfHeight + padding;

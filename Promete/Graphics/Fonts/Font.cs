@@ -9,13 +9,6 @@ namespace Promete.Graphics.Fonts;
 /// <summary>
 /// テキストの描画に用いるフォントを表します。
 /// </summary>
-/// <remarks>
-/// このクラスはグリフの供給元 (<see cref="IGlyphSource" />) と、
-/// サイズやスタイルといった描画設定を束ねた不変の値オブジェクトです。
-/// グリフを実際にどう用意するかは <see cref="Source" /> の実装に委ねられるため、
-/// ベクターフォント・画像ベースのビットマップフォント・外字のいずれであっても、
-/// 同じように扱うことができます。
-/// </remarks>
 public sealed class Font : IEquatable<Font>
 {
     private Font(IGlyphSource source, float size, FontStyle style, bool isAntialiased)
@@ -194,7 +187,6 @@ public sealed class Font : IEquatable<Font>
             ? [.. overrides, .. composite.Sources]
             : [.. overrides, Source];
 
-        // 外字を先頭へ置いても、行の高さは本文のフォントを基準に保つ
         return new Font(
             new CompositeGlyphSource(sources, GetMetricsSource()),
             Size,
