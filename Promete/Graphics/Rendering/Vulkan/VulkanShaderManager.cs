@@ -53,8 +53,6 @@ internal sealed unsafe class VulkanShaderManager(VulkanContext ctx) : IDisposabl
             };
         }
 
-        // 両ステージを対象に検査する。頂点ステージのブロックも同じ規約で
-        // merged から除外されるため、警告しないと無言で無視される
         var unsupported = vertBlocks
             .Concat(fragBlocks)
             .FirstOrDefault(b => b is not { Set: 1, Binding: 0 });

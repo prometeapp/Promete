@@ -16,7 +16,9 @@ Prometeでは、`Texture2D`構造体がテクスチャを表現し、`TextureFac
 
 ### ファイルパス
 
-画像ファイルのパスを指定してテクスチャを読み込みます。PNG、JPEG、GIFなどの一般的なフォーマットに対応しています。
+画像ファイルのパスを指定してテクスチャを読み込みます。対応している形式は PNG と BMP です。
+
+表示する前に画像のピクセルを調べたり書き換えたりしたい場合は、[画像データの操作](/guide/graphics/image/) を参照してください。
 
 ```csharp title="TextureLoadExample.cs"
 using Promete;
@@ -30,7 +32,7 @@ public class TextureLoadExample : Scene
 
     public override void OnStart()
     {
-        // PNG、JPEG、BMPなどの画像ファイルを読み込み
+        // PNG または BMP の画像ファイルを読み込み
         _playerTexture = App.TextureFactory.Load("assets/player.png");
 
         // スプライトを作成してテクスチャを設定
@@ -371,11 +373,18 @@ Vector uvEnd = texture.UvEnd;
 // (v2.2~) スプライトシートの要素など、画像の一部の範囲のみを指しているか
 bool isSubTexture = texture.IsSubTexture;
 
+// (v2.4~) 色が premultiplied alpha（RGB にアルファを掛け済み）で格納されているか
+bool isPremultiplied = texture.IsPremultiplied;
+
 // 描画バックエンドが使用する画像のハンドル（通常は直接使用しない）
 int handle = texture.Handle;
 ```
 
 `IsSubTexture` が `true` のテクスチャは、画像の一部を指しているだけなので、`TextureFactoryBase.Update` で内容を書き換えることはできません。
+
+`IsPremultiplied` は、[フレームバッファ](/guide/graphics/framebuffer) のテクスチャで `true` になります。画像ファイルから読み込んだテクスチャは `false` です。
+通常、自分で設定する必要はありません。
+ただし、フレームバッファのテクスチャの一部を `new Texture2D(...)` で作り直すと `false` に戻ります。その場合は `with { IsPremultiplied = true }` で設定し直してください。
 
 ## リソース管理のベストプラクティス
 

@@ -3,9 +3,6 @@ namespace Promete.Graphics.Fonts;
 /// <summary>
 /// 名前によってグリフを引くことができる <see cref="IGlyphSource" /> を表します。
 /// </summary>
-/// <remarks>
-/// PTML の <c>&lt;tex=名前&gt;</c> による外字の差し込みは、この抽象を通じて解決されます。
-/// </remarks>
 public interface INamedGlyphSource
 {
     /// <summary>

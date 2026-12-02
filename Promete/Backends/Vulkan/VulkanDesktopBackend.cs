@@ -75,7 +75,6 @@ public class VulkanDesktopBackend : BackendBase
         _nativeWindow.Update += _ => _app.OnUpdate();
         _nativeWindow.Closing += OnClosing;
 
-        // インスタンスフックが登録されていれば使う (バリデーションレイヤー等)
         _app.TryGetPlugin<IVulkanInstanceHook>(out var instanceHook);
         _context = new VulkanContext(_nativeWindow, instanceHook);
         _resources = new VulkanResourceManager(_context);
@@ -88,6 +87,7 @@ public class VulkanDesktopBackend : BackendBase
             _materialSystem
         );
         _time = new SilkNetCommonTimeProvider(_nativeWindow);
+        _time.VsyncModeChanged += _context.InvalidateSwapchain;
         _gameView = new VulkanDesktopGameView(_app, _nativeWindow, opts.Size, opts.Scale);
         _textureFactory = new VulkanTextureFactory(_app, _resources);
         _renderTextureProvider = new VulkanRenderTextureProvider(_context, _resources);
@@ -166,6 +166,13 @@ public class VulkanDesktopBackend : BackendBase
         queue.RegisterRunnerRange(
             _textureRunner,
             _pieRunner,
+            new VulkanDrawDeformedTextureCommandRunner(
+                _context,
+                _resources,
+                _pipelines,
+                _shaderManager,
+                _materialSystem
+            ),
             new VulkanDrawPrimitiveCommandRunner(
                 _context,
                 _pipelines,

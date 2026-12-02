@@ -18,7 +18,13 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
     private readonly VulkanMaterialSystem _materials;
     private readonly VulkanShaderCompiler _compiler = new();
     private readonly Dictionary<
-        (PipelineKind Kind, PassClass Pass, PrimitiveTopology Topology, StencilMode Stencil),
+        (
+            PipelineKind Kind,
+            PassClass Pass,
+            PrimitiveTopology Topology,
+            StencilMode Stencil,
+            BlendMode Blend
+        ),
         Pipeline
     > _cache = [];
     private readonly Dictionary<
@@ -27,7 +33,8 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
             CustomKind Kind,
             PassClass Pass,
             StencilMode Stencil,
-            PrimitiveTopology Topology
+            PrimitiveTopology Topology,
+            BlendMode Blend
         ),
         Pipeline
     > _customCache = [];
@@ -40,6 +47,7 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
     private PipelineLayout _primitiveLayout;
     private PipelineLayout _blitLayout;
     private PipelineLayout _pieLayout;
+    private PipelineLayout _deformedLayout;
     private PipelineLayout _maskedLayout;
     private PipelineLayout _stencilWriteLayout;
     private DescriptorSetLayout _emptySetLayout;
@@ -80,6 +88,9 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
 
         /// <summary>プリミティブ用 (primitive 互換の頂点レイアウトと push constant)。</summary>
         Primitive,
+
+        /// <summary>変形テクスチャ用 (deformed 互換の頂点レイアウトと push constant)。</summary>
+        Deformed,
     }
 
     /// <summary>ステンシルの動作モード。</summary>
@@ -101,6 +112,7 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
         Primitive,
         Blit,
         Pie,
+        Deformed,
         Masked,
         StencilWrite,
     }
@@ -110,6 +122,7 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
         None,
         Position2D,
         PositionUv,
+        PositionUvq,
         InstancedSprite,
     }
 
@@ -153,6 +166,16 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
         }
     }
 
+    /// <summary>変形テクスチャ描画用のパイプラインレイアウトを取得します。</summary>
+    public PipelineLayout DeformedLayout
+    {
+        get
+        {
+            EnsureInitialized();
+            return _deformedLayout;
+        }
+    }
+
     /// <summary>アルファマスク合成用のパイプラインレイアウトを取得します。</summary>
     public PipelineLayout MaskedLayout
     {
@@ -191,27 +214,53 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
     }
 
     /// <summary>インスタンシングテクスチャ描画用のパイプラインを取得します。</summary>
-    public Pipeline GetTexturePipeline(PassClass pass, StencilMode stencil = StencilMode.None) =>
-        GetOrCreate(PipelineKind.Texture, pass, PrimitiveTopology.TriangleList, stencil);
+    public Pipeline GetTexturePipeline(
+        PassClass pass,
+        StencilMode stencil = StencilMode.None,
+        BlendMode? blend = null
+    ) => GetOrCreate(PipelineKind.Texture, pass, PrimitiveTopology.TriangleList, stencil, blend);
 
     /// <summary>プリミティブ描画用のパイプラインを取得します。</summary>
     public Pipeline GetPrimitivePipeline(
         PassClass pass,
         PrimitiveTopology topology,
-        StencilMode stencil = StencilMode.None
-    ) => GetOrCreate(PipelineKind.Primitive, pass, topology, stencil);
+        StencilMode stencil = StencilMode.None,
+        BlendMode? blend = null
+    ) => GetOrCreate(PipelineKind.Primitive, pass, topology, stencil, blend);
 
     /// <summary>フルスクリーンブリット用のパイプラインを取得します。</summary>
     public Pipeline GetBlitPipeline(PassClass pass) =>
-        GetOrCreate(PipelineKind.Blit, pass, PrimitiveTopology.TriangleList, StencilMode.None);
+        GetOrCreate(
+            PipelineKind.Blit,
+            pass,
+            PrimitiveTopology.TriangleList,
+            StencilMode.None,
+            null
+        );
 
     /// <summary>扇形テクスチャ描画用のパイプラインを取得します。</summary>
-    public Pipeline GetPiePipeline(PassClass pass, StencilMode stencil = StencilMode.None) =>
-        GetOrCreate(PipelineKind.Pie, pass, PrimitiveTopology.TriangleList, stencil);
+    public Pipeline GetPiePipeline(
+        PassClass pass,
+        StencilMode stencil = StencilMode.None,
+        BlendMode? blend = null
+    ) => GetOrCreate(PipelineKind.Pie, pass, PrimitiveTopology.TriangleList, stencil, blend);
+
+    /// <summary>変形テクスチャ描画用のパイプラインを取得します。</summary>
+    public Pipeline GetDeformedPipeline(
+        PassClass pass,
+        StencilMode stencil = StencilMode.None,
+        BlendMode? blend = null
+    ) => GetOrCreate(PipelineKind.Deformed, pass, PrimitiveTopology.TriangleList, stencil, blend);
 
     /// <summary>アルファマスク合成用のパイプラインを取得します。</summary>
     public Pipeline GetMaskedPipeline(PassClass pass) =>
-        GetOrCreate(PipelineKind.Masked, pass, PrimitiveTopology.TriangleList, StencilMode.None);
+        GetOrCreate(
+            PipelineKind.Masked,
+            pass,
+            PrimitiveTopology.TriangleList,
+            StencilMode.None,
+            null
+        );
 
     /// <summary>ステンシルへのマスク書き込み用のパイプラインを取得します。</summary>
     public Pipeline GetStencilWritePipeline(PassClass pass) =>
@@ -219,21 +268,24 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
             PipelineKind.StencilWrite,
             pass,
             PrimitiveTopology.TriangleList,
-            StencilMode.WriteMask
+            StencilMode.WriteMask,
+            null
         );
 
     /// <summary>カスタムシェーダーによるスプライト描画用のパイプラインを取得します。</summary>
     public Pipeline GetCustomSpritePipeline(
         int shaderId,
         PassClass pass,
-        StencilMode stencil = StencilMode.None
+        StencilMode stencil = StencilMode.None,
+        BlendMode? blend = null
     ) =>
         GetOrCreateCustom(
             shaderId,
             CustomKind.Sprite,
             pass,
             stencil,
-            PrimitiveTopology.TriangleList
+            PrimitiveTopology.TriangleList,
+            blend
         );
 
     /// <summary>カスタムシェーダーによるフルスクリーンブリット用のパイプラインを取得します。</summary>
@@ -243,23 +295,50 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
             CustomKind.Blit,
             pass,
             StencilMode.None,
-            PrimitiveTopology.TriangleList
+            PrimitiveTopology.TriangleList,
+            null
         );
 
     /// <summary>カスタムシェーダーによる扇形テクスチャ描画用のパイプラインを取得します。</summary>
     public Pipeline GetCustomPiePipeline(
         int shaderId,
         PassClass pass,
-        StencilMode stencil = StencilMode.None
-    ) => GetOrCreateCustom(shaderId, CustomKind.Pie, pass, stencil, PrimitiveTopology.TriangleList);
+        StencilMode stencil = StencilMode.None,
+        BlendMode? blend = null
+    ) =>
+        GetOrCreateCustom(
+            shaderId,
+            CustomKind.Pie,
+            pass,
+            stencil,
+            PrimitiveTopology.TriangleList,
+            blend
+        );
+
+    /// <summary>カスタムシェーダーによる変形テクスチャ描画用のパイプラインを取得します。</summary>
+    public Pipeline GetCustomDeformedPipeline(
+        int shaderId,
+        PassClass pass,
+        StencilMode stencil = StencilMode.None,
+        BlendMode? blend = null
+    ) =>
+        GetOrCreateCustom(
+            shaderId,
+            CustomKind.Deformed,
+            pass,
+            stencil,
+            PrimitiveTopology.TriangleList,
+            blend
+        );
 
     /// <summary>カスタムシェーダーによるプリミティブ描画用のパイプラインを取得します。</summary>
     public Pipeline GetCustomPrimitivePipeline(
         int shaderId,
         PassClass pass,
         PrimitiveTopology topology,
-        StencilMode stencil = StencilMode.None
-    ) => GetOrCreateCustom(shaderId, CustomKind.Primitive, pass, stencil, topology);
+        StencilMode stencil = StencilMode.None,
+        BlendMode? blend = null
+    ) => GetOrCreateCustom(shaderId, CustomKind.Primitive, pass, stencil, topology, blend);
 
     /// <summary>
     /// 破棄されたカスタムシェーダーのパイプラインをキャッシュから除去します。
@@ -269,7 +348,8 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
         var vk = _ctx.Vk;
         var device = _ctx.Device;
 
-        var keys = new List<(int, CustomKind, PassClass, StencilMode, PrimitiveTopology)>();
+        var keys =
+            new List<(int, CustomKind, PassClass, StencilMode, PrimitiveTopology, BlendMode)>();
         foreach (var key in _customCache.Keys)
             if (key.ShaderId == shaderId)
                 keys.Add(key);
@@ -315,6 +395,7 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
             vk.DestroyPipelineLayout(device, _primitiveLayout, null);
             vk.DestroyPipelineLayout(device, _blitLayout, null);
             vk.DestroyPipelineLayout(device, _pieLayout, null);
+            vk.DestroyPipelineLayout(device, _deformedLayout, null);
             vk.DestroyPipelineLayout(device, _maskedLayout, null);
             vk.DestroyPipelineLayout(device, _stencilWriteLayout, null);
             vk.DestroyDescriptorSetLayout(device, _emptySetLayout, null);
@@ -332,9 +413,13 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
         var device = _ctx.Device;
         var textureSetLayout = _resources.TextureSetLayout;
 
-        // texture: set0 = sampler, push constant = mat4 (vertex)
+        // texture: set0 = sampler, push constant = mat4 + float premultipliedInput (両ステージ, 68 bytes)
         {
-            var pushConstant = new PushConstantRange(ShaderStageFlags.VertexBit, 0, 64);
+            var pushConstant = new PushConstantRange(
+                ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit,
+                0,
+                68
+            );
             var layoutInfo = new PipelineLayoutCreateInfo
             {
                 SType = StructureType.PipelineLayoutCreateInfo,
@@ -369,12 +454,12 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
             vk.CreatePipelineLayout(device, in layoutInfo, null, out _blitLayout);
         }
 
-        // pie: set0 = sampler, push constant = mat4 + vec4 + vec2 + vec2 + vec2 (両ステージ, 104 bytes)
+        // pie: set0 = sampler, push constant = mat4 + vec4 + vec2 + vec2 + vec2 + float premultipliedInput (両ステージ, 108 bytes)
         {
             var pushConstant = new PushConstantRange(
                 ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit,
                 0,
-                104
+                108
             );
             var layoutInfo = new PipelineLayoutCreateInfo
             {
@@ -387,6 +472,24 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
             vk.CreatePipelineLayout(device, in layoutInfo, null, out _pieLayout);
         }
 
+        // deformed: set0 = sampler, push constant = mat4 + vec4 + float premultipliedInput (両ステージ, 84 bytes)
+        {
+            var pushConstant = new PushConstantRange(
+                ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit,
+                0,
+                84
+            );
+            var layoutInfo = new PipelineLayoutCreateInfo
+            {
+                SType = StructureType.PipelineLayoutCreateInfo,
+                SetLayoutCount = 1,
+                PSetLayouts = &textureSetLayout,
+                PushConstantRangeCount = 1,
+                PPushConstantRanges = &pushConstant,
+            };
+            vk.CreatePipelineLayout(device, in layoutInfo, null, out _deformedLayout);
+        }
+
         // カスタムプリミティブ用の空セットレイアウト (set0 プレースホルダー)
         {
             var layoutInfo = new DescriptorSetLayoutCreateInfo
@@ -397,7 +500,7 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
             vk.CreateDescriptorSetLayout(device, in layoutInfo, null, out _emptySetLayout);
         }
 
-        // masked: set0 = content, set1 = mask, push constant = mat4 + vec4 (両ステージ, 80 bytes)
+        // masked: set0 = content, set1 = mask, push constant = mat4 + vec4 + float premultipliedInput (両ステージ, 84 bytes)
         {
             var twoTextureLayouts = stackalloc DescriptorSetLayout[2]
             {
@@ -407,7 +510,7 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
             var pushConstant = new PushConstantRange(
                 ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit,
                 0,
-                80
+                84
             );
             var layoutInfo = new PipelineLayoutCreateInfo
             {
@@ -445,10 +548,12 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
         PipelineKind kind,
         PassClass pass,
         PrimitiveTopology topology,
-        StencilMode stencil
+        StencilMode stencil,
+        BlendMode? blendMode
     )
     {
-        var key = (kind, pass, topology, stencil);
+        var blend = blendMode ?? BlendMode.Normal;
+        var key = (kind, pass, topology, stencil, blend);
         if (_cache.TryGetValue(key, out var cached))
             return cached;
 
@@ -461,7 +566,7 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
                 _textureLayout,
                 pass,
                 PrimitiveTopology.TriangleList,
-                enableBlend: true,
+                blend,
                 VertexLayout.InstancedSprite,
                 stencil
             ),
@@ -471,7 +576,7 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
                 _primitiveLayout,
                 pass,
                 topology,
-                enableBlend: true,
+                blend,
                 VertexLayout.Position2D,
                 stencil
             ),
@@ -481,7 +586,7 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
                 _blitLayout,
                 pass,
                 PrimitiveTopology.TriangleList,
-                enableBlend: false,
+                null,
                 VertexLayout.None,
                 stencil
             ),
@@ -491,8 +596,18 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
                 _pieLayout,
                 pass,
                 PrimitiveTopology.TriangleList,
-                enableBlend: true,
+                blend,
                 VertexLayout.PositionUv,
+                stencil
+            ),
+            PipelineKind.Deformed => CreateEmbeddedPipeline(
+                "deformed",
+                "deformed",
+                _deformedLayout,
+                pass,
+                PrimitiveTopology.TriangleList,
+                blend,
+                VertexLayout.PositionUvq,
                 stencil
             ),
             PipelineKind.Masked => CreateEmbeddedPipeline(
@@ -501,7 +616,7 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
                 _maskedLayout,
                 pass,
                 PrimitiveTopology.TriangleList,
-                enableBlend: true,
+                blend,
                 VertexLayout.PositionUv,
                 stencil
             ),
@@ -511,7 +626,7 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
                 _stencilWriteLayout,
                 pass,
                 PrimitiveTopology.TriangleList,
-                enableBlend: false,
+                null,
                 VertexLayout.PositionUv,
                 StencilMode.WriteMask
             ),
@@ -526,10 +641,12 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
         CustomKind kind,
         PassClass pass,
         StencilMode stencil,
-        PrimitiveTopology topology
+        PrimitiveTopology topology,
+        BlendMode? blendMode
     )
     {
-        var key = (shaderId, kind, pass, stencil, topology);
+        var blend = blendMode ?? BlendMode.Normal;
+        var key = (shaderId, kind, pass, stencil, topology, blend);
         if (_customCache.TryGetValue(key, out var cached))
             return cached;
 
@@ -541,6 +658,7 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
             CustomKind.Sprite => (VertexLayout.InstancedSprite, true),
             CustomKind.Blit => (VertexLayout.None, false),
             CustomKind.Pie => (VertexLayout.PositionUv, true),
+            CustomKind.Deformed => (VertexLayout.PositionUvq, true),
             CustomKind.Primitive => (VertexLayout.Position2D, true),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
@@ -551,7 +669,7 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
             layout,
             pass,
             topology,
-            enableBlend,
+            enableBlend ? blend : null,
             vertexLayout,
             stencil
         );
@@ -601,6 +719,11 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
                 104
             ),
             CustomKind.Primitive => new PushConstantRange(ShaderStageFlags.FragmentBit, 0, 16),
+            CustomKind.Deformed => new PushConstantRange(
+                ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit,
+                0,
+                80
+            ),
             _ => default,
         };
 
@@ -625,7 +748,7 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
         PipelineLayout layout,
         PassClass pass,
         PrimitiveTopology topology,
-        bool enableBlend,
+        BlendMode? blend,
         VertexLayout vertexLayout,
         StencilMode stencil
     )
@@ -656,7 +779,7 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
                 layout,
                 pass,
                 topology,
-                enableBlend,
+                blend,
                 vertexLayout,
                 stencil
             );
@@ -674,7 +797,7 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
         PipelineLayout layout,
         PassClass pass,
         PrimitiveTopology topology,
-        bool enableBlend,
+        BlendMode? blend,
         VertexLayout vertexLayout,
         StencilMode stencil
     )
@@ -718,6 +841,18 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
                 bindings[0] = new VertexInputBindingDescription(0, 16, VertexInputRate.Vertex);
                 attributes[0] = new VertexInputAttributeDescription(0, 0, Format.R32G32Sfloat, 0);
                 attributes[1] = new VertexInputAttributeDescription(1, 0, Format.R32G32Sfloat, 8);
+                bindingCount = 1;
+                attributeCount = 2;
+                break;
+            case VertexLayout.PositionUvq:
+                bindings[0] = new VertexInputBindingDescription(0, 20, VertexInputRate.Vertex);
+                attributes[0] = new VertexInputAttributeDescription(0, 0, Format.R32G32Sfloat, 0);
+                attributes[1] = new VertexInputAttributeDescription(
+                    1,
+                    0,
+                    Format.R32G32B32Sfloat,
+                    8
+                );
                 bindingCount = 1;
                 attributeCount = 2;
                 break;
@@ -804,16 +939,16 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
             RasterizationSamples = SampleCountFlags.Count1Bit,
         };
 
-        // ステンシル書き込みモードではカラーバッファへ書き込まない
+        var blendValue = blend ?? BlendMode.Normal;
         var blendAttachment = new PipelineColorBlendAttachmentState
         {
-            BlendEnable = enableBlend,
-            SrcColorBlendFactor = BlendFactor.SrcAlpha,
-            DstColorBlendFactor = BlendFactor.OneMinusSrcAlpha,
-            ColorBlendOp = BlendOp.Add,
-            SrcAlphaBlendFactor = BlendFactor.One,
-            DstAlphaBlendFactor = BlendFactor.OneMinusSrcAlpha,
-            AlphaBlendOp = BlendOp.Add,
+            BlendEnable = blend is not null,
+            SrcColorBlendFactor = ToVulkan(blendValue.ColorSrcFactor),
+            DstColorBlendFactor = ToVulkan(blendValue.ColorDstFactor),
+            ColorBlendOp = ToVulkan(blendValue.ColorOperation),
+            SrcAlphaBlendFactor = ToVulkan(blendValue.AlphaSrcFactor),
+            DstAlphaBlendFactor = ToVulkan(blendValue.AlphaDstFactor),
+            AlphaBlendOp = ToVulkan(blendValue.AlphaOperation),
             ColorWriteMask =
                 stencil == StencilMode.WriteMask
                     ? 0
@@ -910,6 +1045,33 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
             throw new InvalidOperationException($"パイプラインの作成に失敗しました: {result}");
         return pipeline;
     }
+
+    private static BlendOp ToVulkan(BlendOperation operation) =>
+        operation switch
+        {
+            BlendOperation.Add => BlendOp.Add,
+            BlendOperation.Subtract => BlendOp.Subtract,
+            BlendOperation.ReverseSubtract => BlendOp.ReverseSubtract,
+            BlendOperation.Min => BlendOp.Min,
+            BlendOperation.Max => BlendOp.Max,
+            _ => throw new NotSupportedException($"未対応のブレンド演算です: {operation}"),
+        };
+
+    private static Silk.NET.Vulkan.BlendFactor ToVulkan(BlendFactor factor) =>
+        factor switch
+        {
+            BlendFactor.Zero => Silk.NET.Vulkan.BlendFactor.Zero,
+            BlendFactor.One => Silk.NET.Vulkan.BlendFactor.One,
+            BlendFactor.SrcColor => Silk.NET.Vulkan.BlendFactor.SrcColor,
+            BlendFactor.OneMinusSrcColor => Silk.NET.Vulkan.BlendFactor.OneMinusSrcColor,
+            BlendFactor.DstColor => Silk.NET.Vulkan.BlendFactor.DstColor,
+            BlendFactor.OneMinusDstColor => Silk.NET.Vulkan.BlendFactor.OneMinusDstColor,
+            BlendFactor.SrcAlpha => Silk.NET.Vulkan.BlendFactor.SrcAlpha,
+            BlendFactor.OneMinusSrcAlpha => Silk.NET.Vulkan.BlendFactor.OneMinusSrcAlpha,
+            BlendFactor.DstAlpha => Silk.NET.Vulkan.BlendFactor.DstAlpha,
+            BlendFactor.OneMinusDstAlpha => Silk.NET.Vulkan.BlendFactor.OneMinusDstAlpha,
+            _ => throw new NotSupportedException($"未対応のブレンド係数です: {factor}"),
+        };
 
     private ShaderModule CreateShaderModule(byte[] spirv)
     {

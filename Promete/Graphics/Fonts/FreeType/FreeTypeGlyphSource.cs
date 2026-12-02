@@ -103,7 +103,6 @@ public sealed unsafe class FreeTypeGlyphSource : IGlyphSource
     /// </summary>
     public static FreeTypeGlyphSource FromMemory(ReadOnlySpan<byte> data, int faceIndex = 0)
     {
-        // FreeType はフェイスが破棄されるまでバッファを参照し続けるため、ネイティブメモリへ複製します。
         var buffer = NativeMemory.Alloc((nuint)data.Length);
         data.CopyTo(new Span<byte>(buffer, data.Length));
 
@@ -182,7 +181,6 @@ public sealed unsafe class FreeTypeGlyphSource : IGlyphSource
             ? FT_Render_Mode_.FT_RENDER_MODE_NORMAL
             : FT_Render_Mode_.FT_RENDER_MODE_MONO;
 
-        // 埋め込みビットマップが読み込まれた場合、既にラスタライズ済みのため再レンダリングしません。
         if (slot->format != FT_Glyph_Format_.FT_GLYPH_FORMAT_BITMAP)
             FreeTypeContext.ThrowIfError(
                 FT.FT_Render_Glyph(slot, renderMode),
@@ -335,7 +333,6 @@ public sealed unsafe class FreeTypeGlyphSource : IGlyphSource
         if (FT.FT_Load_Glyph(_face, glyphIndex, GetLoadFlags(options)) != FT_Error.FT_Err_Ok)
             return false;
 
-        // 専用の字形を持たないスタイルは、字形を変形させて合成します。
         if (options.IsBold)
             FT.FT_GlyphSlot_Embolden(_face->glyph);
         if (options.IsItalic)
@@ -352,7 +349,6 @@ public sealed unsafe class FreeTypeGlyphSource : IGlyphSource
         if (_currentSize.Equals(size))
             return;
 
-        // 72dpi を指定することで、ポイント数がそのままピクセル数として解決されます。
         var error = FT.FT_Set_Char_Size(_face, IntPtr.Zero, (IntPtr)(long)(size * 64), 72, 72);
         if (error != FT_Error.FT_Err_Ok)
             SelectNearestFixedSize(size);

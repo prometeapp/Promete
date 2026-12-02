@@ -8,10 +8,6 @@ namespace Promete.Nodes;
 /// <summary>
 /// テキストを表示するノード
 /// </summary>
-/// <remarks>
-/// テキストはグリフ単位でグリフアトラスから読み出して描画されます。
-/// 内容を変更してもテクスチャは再生成されず、レイアウトのみが再計算されます。
-/// </remarks>
 public class Text : Node
 {
     private string _content;
@@ -44,7 +40,11 @@ public class Text : Node
     /// </summary>
     public override VectorInt Size
     {
-        get => Layout.Size;
+        get
+        {
+            FlushLayoutUpdate();
+            return Layout.Size;
+        }
         set => PreferredSize = value;
     }
 
@@ -59,7 +59,7 @@ public class Text : Node
             if (Options.Size == value)
                 return;
             Options.Size = value;
-            _isUpdateRequested = true;
+            RequestLayoutUpdate();
         }
     }
 
@@ -74,7 +74,7 @@ public class Text : Node
             if (_content == value)
                 return;
             _content = value;
-            _isUpdateRequested = true;
+            RequestLayoutUpdate();
         }
     }
 
@@ -89,7 +89,7 @@ public class Text : Node
             if (Options.TextColor == value)
                 return;
             Options.TextColor = value;
-            _isUpdateRequested = true;
+            RequestLayoutUpdate();
         }
     }
 
@@ -104,7 +104,7 @@ public class Text : Node
             if (Options.BorderColor == value)
                 return;
             Options.BorderColor = value;
-            _isUpdateRequested = true;
+            RequestLayoutUpdate();
         }
     }
 
@@ -119,7 +119,7 @@ public class Text : Node
             if (Options.BorderThickness == value)
                 return;
             Options.BorderThickness = value;
-            _isUpdateRequested = true;
+            RequestLayoutUpdate();
         }
     }
 
@@ -134,7 +134,7 @@ public class Text : Node
             if (_font.Equals(value))
                 return;
             _font = value;
-            _isUpdateRequested = true;
+            RequestLayoutUpdate();
         }
     }
 
@@ -149,7 +149,7 @@ public class Text : Node
             if (Options.LineSpacing.Equals(value))
                 return;
             Options.LineSpacing = value;
-            _isUpdateRequested = true;
+            RequestLayoutUpdate();
         }
     }
 
@@ -164,7 +164,7 @@ public class Text : Node
             if (Options.LetterSpacing.Equals(value))
                 return;
             Options.LetterSpacing = value;
-            _isUpdateRequested = true;
+            RequestLayoutUpdate();
         }
     }
 
@@ -179,7 +179,7 @@ public class Text : Node
             if (Options.WrapMode == value)
                 return;
             Options.WrapMode = value;
-            _isUpdateRequested = true;
+            RequestLayoutUpdate();
         }
     }
 
@@ -194,7 +194,7 @@ public class Text : Node
             if (Options.KinsokuMode == value)
                 return;
             Options.KinsokuMode = value;
-            _isUpdateRequested = true;
+            RequestLayoutUpdate();
         }
     }
 
@@ -209,7 +209,7 @@ public class Text : Node
             if (Options.MaxLines == value)
                 return;
             Options.MaxLines = value;
-            _isUpdateRequested = true;
+            RequestLayoutUpdate();
         }
     }
 
@@ -224,7 +224,7 @@ public class Text : Node
             if (Options.Ellipsis == value)
                 return;
             Options.Ellipsis = value;
-            _isUpdateRequested = true;
+            RequestLayoutUpdate();
         }
     }
 
@@ -239,7 +239,7 @@ public class Text : Node
             if (Options.VerticalAlignment == value)
                 return;
             Options.VerticalAlignment = value;
-            _isUpdateRequested = true;
+            RequestLayoutUpdate();
         }
     }
 
@@ -254,7 +254,7 @@ public class Text : Node
             if (Options.HorizontalAlignment == value)
                 return;
             Options.HorizontalAlignment = value;
-            _isUpdateRequested = true;
+            RequestLayoutUpdate();
         }
     }
 
@@ -269,7 +269,7 @@ public class Text : Node
             if (Options.UseRichText == value)
                 return;
             Options.UseRichText = value;
-            _isUpdateRequested = true;
+            RequestLayoutUpdate();
         }
     }
 
@@ -290,7 +290,6 @@ public class Text : Node
 
         var atlas = PrometeApp.Current.GlyphAtlas;
 
-        // 縁取りは全文字分を先に描く。文字ごとに重ねると、隣の文字の本体が縁に隠れてしまう
         if (Options.BorderColor is { } borderColor && Options.BorderThickness > 0)
         {
             foreach (var placed in Layout.Glyphs)
@@ -328,16 +327,28 @@ public class Text : Node
                 Width = entry.Size.X,
                 Height = entry.Size.Y,
                 Pivot = position + entry.Bearing,
+                BlendMode = BlendMode,
             }
         );
     }
 
     protected override void OnPreRender()
     {
+        FlushLayoutUpdate();
+    }
+
+    private void RequestLayoutUpdate()
+    {
+        _isUpdateRequested = true;
+        NotifyLayoutChanged();
+    }
+
+    private void FlushLayoutUpdate()
+    {
         if (!_isUpdateRequested)
             return;
-        UpdateLayout();
         _isUpdateRequested = false;
+        UpdateLayout();
     }
 
     /// <summary>
@@ -347,5 +358,6 @@ public class Text : Node
     {
         Layout = TextLayoutEngine.Layout(Content, _font, Options);
         UpdateModelMatrix();
+        NotifyLayoutChanged();
     }
 }

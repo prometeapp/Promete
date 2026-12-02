@@ -30,7 +30,6 @@ internal sealed class OpenALAudioProvider : IAudioProvider
                 "PlayOneShot requires AudioSource which has determined length."
             );
 
-        // 共有デバイスは参照カウントで管理されているため、プレイヤーが生きている間は同じデバイスが使われる
         using var device = AudioDevice.Acquire();
         var al = device.Al;
         var floatBuffer = new float[frames * source.Channels];

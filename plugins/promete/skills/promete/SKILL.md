@@ -89,16 +89,20 @@ Root.Add(sprite);
 
 - [シーン](references/graphics/scene.md): Prometeにおけるシーンの概念と使い方を解説します。
 - [テクスチャ](references/graphics/textures.md): Prometeにおけるテクスチャの読み込みと管理について解説します。
+- [画像データの操作](references/graphics/image.md): RgbaImage を使って、画像ファイルのピクセルを読み書きする方法を解説します。
 - [ノードとは？](references/graphics/nodes.md): Prometeの描画システムの基本となるノードの概念について解説します。
 - [Sprite](references/graphics/sprite.md): テクスチャ（画像）を表示するSpriteノードの使用方法について解説します。
+- [DeformedSprite](references/graphics/deformed-sprite.md): 4つの頂点を自由に指定してテクスチャを変形して描画する、DeformedSpriteノードの使用方法について解説します。
 - [PieSprite](references/graphics/pie-sprite.md): テクスチャを扇状（円グラフ状）に描画するPieSpriteノードの使用方法について解説します。
 - [Text](references/graphics/text.md): テキストを表示するTextノードの使用方法について解説します。
 - [Tilemap](references/graphics/tilemap.md): タイルベースの2Dマップを効率的に表示するTilemapノードの使用方法について解説します。
 - [Shape](references/graphics/shape.md): 基本的な図形（線、矩形、三角形など）を描画するShapeノードの使用方法について解説します。
 - [NineSliceSprite](references/graphics/nine-slice-sprite.md): 9スライス方式でリサイズ可能なUI要素を表示するNineSliceSpriteノードの使用方法について解説します。
 - [Container](references/graphics/container.md): 複数のノードをグループ化して管理するContainerノードの使用方法について解説します。
+- [StackContainer](references/graphics/stack-container.md): 子ノードを縦または横に自動で積み重ねるStackContainerの使用方法について解説します。
 - [フレームバッファ](references/graphics/framebuffer.md): ノードをテクスチャにレンダリングするFrameBufferの使用方法について解説します。
 - [MaskedContainer](references/graphics/masked-container.md): マスク画像を使用して子要素を切り抜いて描画するMaskedContainerノードの使用方法について解説します。
+- [合成モード](references/graphics/blend-mode.md): BlendModeを使って、ノードを描画先に重ねるときの合成方法（加算・乗算など）を切り替える方法を解説します。
 - [シェーダーとマテリアル](references/graphics/shader.md): ShaderProgramとMaterialを使ってノードにカスタムシェーダーを適用する方法を解説します。
 - [ポストプロセス](references/graphics/postprocess.md): App.PostProcessMaterialsを使って画面全体にシェーダーエフェクトを適用する方法を解説します。
 

@@ -151,7 +151,6 @@ public sealed class OpenALAudioOutput : IAudioOutput
         Stop();
         _wakeEvent.Dispose();
 
-        // 出力のリソースを破棄した後でデバイスを解放する
         if (_ownsDevice)
             _device.Dispose();
     }

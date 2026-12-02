@@ -29,6 +29,7 @@ public class GLMaskedContainerHelper(
     private int _uContent;
     private int _uMask;
     private int _uMaskTintColor;
+    private int _uMaskPremultipliedInput;
     private int _uStencilModel;
     private int _uStencilProjection;
     private int _uStencilTexture0;
@@ -221,6 +222,7 @@ public class GLMaskedContainerHelper(
         _uContent = gl.GetUniformLocation(_maskShader, "uContent");
         _uMask = gl.GetUniformLocation(_maskShader, "uMask");
         _uMaskTintColor = gl.GetUniformLocation(_maskShader, "uTintColor");
+        _uMaskPremultipliedInput = gl.GetUniformLocation(_maskShader, "uPremultipliedInput");
 
         // uniform location をキャッシュ (_stencilShader)
         _uStencilModel = gl.GetUniformLocation(_stencilShader, "uModel");
@@ -377,13 +379,7 @@ public class GLMaskedContainerHelper(
         );
 
         // ブレンド設定
-        gl.Enable(GLEnum.Blend);
-        gl.BlendFuncSeparate(
-            BlendingFactor.SrcAlpha,
-            BlendingFactor.OneMinusSrcAlpha, // RGB
-            BlendingFactor.One,
-            BlendingFactor.OneMinusSrcAlpha // Alpha
-        );
+        GLBlendState.Apply(gl, BlendMode.Normal);
 
         // シェーダーを使用
         gl.UseProgram(_maskShader);
@@ -404,6 +400,7 @@ public class GLMaskedContainerHelper(
 
         // MaskedContainerは常に白でレンダリング（子要素のTintColorはそのまま保持）
         gl.Uniform4(_uMaskTintColor, new Vector4(1.0f, 1.0f, 1.0f, 1.0f));
+        gl.Uniform1(_uMaskPremultipliedInput, contentTexture.IsPremultiplied ? 1 : 0);
 
         // 描画
         gl.BindVertexArray(_vao);
@@ -411,6 +408,7 @@ public class GLMaskedContainerHelper(
         gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ebo);
         gl.DrawElements(PrimitiveType.Triangles, 6, DrawElementsType.UnsignedInt, null);
         gl.BindVertexArray(0);
+        GLBlendState.Restore(gl);
 
         // テクスチャのバインドを解除
         gl.ActiveTexture(TextureUnit.Texture0);

@@ -1,3 +1,5 @@
+using System;
+
 namespace Promete.Backends.SilkNetCommon;
 
 public class SilkNetCommonTimeProvider : ITimeProvider
@@ -21,6 +23,11 @@ public class SilkNetCommonTimeProvider : ITimeProvider
         _window.Update += OnUpdate;
     }
 
+    /// <summary>
+    /// <see cref="IsVsyncMode"/> が変更されたときに発生します。(v2.4~)
+    /// </summary>
+    public event Action? VsyncModeChanged;
+
     public float TotalTime { get; private set; }
     public float TotalTimeWithoutScale { get; private set; }
     public float DeltaTime { get; private set; }
@@ -40,6 +47,18 @@ public class SilkNetCommonTimeProvider : ITimeProvider
         set => _window.UpdatesPerSecond = value;
     }
 
+    public bool IsVsyncMode
+    {
+        get => _window.VSync;
+        set
+        {
+            if (_window.VSync == value)
+                return;
+            _window.VSync = value;
+            VsyncModeChanged?.Invoke();
+        }
+    }
+
     public float TimeScale { get; set; } = 1;
 
     private void OnRender(double delta)
@@ -49,7 +68,6 @@ public class SilkNetCommonTimeProvider : ITimeProvider
         TotalTimeWithoutScale += (float)delta;
         TotalFrame++;
 
-        // 1秒間に描画されたフレーム数を数え、区切りごとに FPS として反映する
         _renderFrameCount++;
         _renderElapsedTime += (float)delta;
         if (_renderElapsedTime >= CountingInterval)
@@ -65,7 +83,6 @@ public class SilkNetCommonTimeProvider : ITimeProvider
         var deltaTime = (float)delta;
         DeltaTime = deltaTime * TimeScale;
 
-        // 1秒間に更新された回数を数え、区切りごとに UPS として反映する
         _updateFrameCount++;
         _updateElapsedTime += deltaTime;
         if (_updateElapsedTime >= CountingInterval)

@@ -57,7 +57,6 @@ internal sealed unsafe class VulkanMaskedContainerHelper(
         using var capture = rt.BeginCapture(Color.Transparent);
 
         // 子要素を相対座標でレンダリングするため、一時的にMaskedContainerの変換を除去
-        // (GL と異なり Vulkan の RT は top-down のため Y 反転は不要)
         var originalLocation = container.Location;
         var originalAngle = container.Angle;
         var originalScale = container.Scale;
@@ -129,7 +128,13 @@ internal sealed unsafe class VulkanMaskedContainerHelper(
         var pipeline = pipelines.GetMaskedPipeline(VulkanPipelineProvider.PassClass.Offscreen);
         var contentSet = resources.GetDescriptorSet(contentTexture.Handle);
         var maskSet = resources.GetDescriptorSet(maskTexture.Handle);
-        DrawQuad(pipeline, pipelines.MaskedLayout, node, [contentSet, maskSet]);
+        DrawQuad(
+            pipeline,
+            pipelines.MaskedLayout,
+            node,
+            [contentSet, maskSet],
+            contentTexture.IsPremultiplied
+        );
     }
 
     public void Dispose()
@@ -154,11 +159,19 @@ internal sealed unsafe class VulkanMaskedContainerHelper(
     /// <summary>
     /// ノードの位置・サイズでクワッドを描画します。
     /// </summary>
+    /// <param name="pipeline">描画に使うパイプライン。</param>
+    /// <param name="layout">パイプラインレイアウト。</param>
+    /// <param name="node">描画位置・サイズの元になるノード。</param>
+    /// <param name="descriptorSets">バインドするディスクリプタセット。</param>
+    /// <param name="premultipliedInput">
+    /// コンテンツの格納形式。null の場合は push constant に含めません (ステンシル書き込み用)。
+    /// </param>
     private void DrawQuad(
         Pipeline pipeline,
         PipelineLayout layout,
         Node node,
-        ReadOnlySpan<DescriptorSet> descriptorSets
+        ReadOnlySpan<DescriptorSet> descriptorSets,
+        bool? premultipliedInput = null
     )
     {
         var vk = ctx.Vk;
@@ -194,6 +207,19 @@ internal sealed unsafe class VulkanMaskedContainerHelper(
             PushConstantFloats * sizeof(float),
             push
         );
+
+        if (premultipliedInput is { } premultiplied)
+        {
+            var value = premultiplied ? 1f : 0f;
+            vk.CmdPushConstants(
+                cmd,
+                layout,
+                ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit,
+                PushConstantFloats * sizeof(float),
+                sizeof(float),
+                &value
+            );
+        }
 
         fixed (DescriptorSet* sets = descriptorSets)
         {

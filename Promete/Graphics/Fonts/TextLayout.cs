@@ -69,7 +69,6 @@ public sealed class TextLayout
             if (glyph.CharIndex >= line.StartIndex + line.Length)
                 continue;
 
-            // 文字の中央より右をクリックした場合は、次の文字の位置とみなす
             var center = glyph.Position.X + (glyph.Glyph.Advance / 2);
             var distance = System.Math.Abs(position.X - center);
             if (distance >= closestDistance)

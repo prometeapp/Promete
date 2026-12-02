@@ -19,7 +19,6 @@ internal sealed class VulkanBeginStencilMaskCommandRunner(
         ctx.ClearStencil();
         maskHelper.DrawMaskToStencil(command.MaskTexture, command.Container);
 
-        // 以降の描画はステンシルテスト (Equal, ref=1) 付きパイプラインを使用する
         ctx.StencilMaskActive = true;
     }
 }

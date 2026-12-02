@@ -113,7 +113,6 @@ internal sealed class VulkanScreenBlitter : IScreenBlitter
         }
 
         // 最終結果をスワップチェーンへブリット。
-        // パスは終了せず開いたままにする (PostRender でのオーバーレイ描画用。EndFrame が閉じる)
         _ctx.BeginSwapchainPass(Color.Black);
         {
             var cmd = _ctx.CurrentCommandBuffer;

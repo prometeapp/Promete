@@ -61,7 +61,7 @@ import { Aside, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
    v2 では依存パッケージも変わっています。次に当てはまる場合は、プロジェクト側の参照を調整してください。
 
    - **Silk.NET を直接参照している**: Promete v2 は Silk.NET のフォークを使っており、パッケージ ID は `Promete.Silk.*` です（例：`Promete.Silk.OpenGL`）。upstream の `Silk.NET.*` と併用すると同じアセンブリ名が二重に持ち込まれるため、`PackageReference` の ID を `Promete.Silk.*` に揃えてください。アセンブリ名と名前空間は `Silk.NET.*` のままなので、`using` の変更は不要です。
-   - **`SixLabors.ImageSharp` / `SixLabors.Fonts` / `SixLabors.ImageSharp.Drawing` を使っている**: v2 の Promete はこれらに依存しなくなったため、推移的には入ってきません。必要なら自分で `PackageReference` を追加してください。
+   - **`SixLabors.ImageSharp` / `SixLabors.Fonts` / `SixLabors.ImageSharp.Drawing` を使っている**: v2 の Promete はこれらに依存しなくなったため、推移的には入ってきません。必要なら自分で `PackageReference` を追加してください。PNG / BMP を読み込んでピクセルを調べる・書き換える・PNG で保存する程度であれば、v2.4 以降は Promete の [`RgbaImage`](/guide/graphics/image/) でも代替できます。
    - **PNG / BMP 以外の画像を読み込んでいる**: v2 の画像読み込みは Promete 自身が実装しており、対応形式は PNG と BMP のみです。JPEG や GIF などは `Load` が `NotSupportedException` をスローするので、PNG へ変換してください。
 
 3. **`IWindow` の参照を `View` / `Time` / `App` に置き換える**
@@ -94,7 +94,7 @@ import { Aside, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
    | `window.Start` / `Update` / `Render` / `Destroy`（イベント）          | `App.Start` / `Update` / `Render` / `Destroy`                    |
    | `window.PreUpdate` / `PostUpdate`（イベント）                         | `App.PreUpdate` / `PostUpdate`                                   |
    | `window.Exit()`                                                       | `App.Exit()`                                                     |
-   | `window.IsVsyncMode`                                                  | 起動時の `WindowOptions.IsVsyncMode` のみ（実行中の変更は不可） |
+   | `window.IsVsyncMode`                                                  | `Time.IsVsyncMode` (v2.4~)                                       |
 
    <Aside type="caution">
      `window.Render` と `App.Render` は、呼ばれるタイミングが異なります。v1 の `window.Render` はシーンの描画が終わった後に呼ばれていましたが、v2 の `App.Render` はシーンの描画コマンドを集めた後、それを実行する前に呼ばれます。
@@ -473,7 +473,7 @@ import { Aside, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
     `IWindow` は後方互換のために残されていますが、次のメンバーはそのままでは動きません。
 
     - `IWindow.Run(WindowOptions)`: `NotSupportedException` をスローします。手順6のとおり `app.Run()` を使ってください
-    - `IWindow.IsVsyncMode`: 値を設定しても反映されません
+    - `IWindow.IsVsyncMode`: 値を設定しても反映されません。v2.4 以降は `Time.IsVsyncMode` に転送されるため反映されます
     - `IWindow._RawInputContext`: `RawInputContext` に名前が変わっているため、コンパイルエラーになります。v2 では `InputProvider` を DI で受け取り、`CreateInput()` で取得してください
     - `IWindow.TextureFactory`: 型が `TextureFactoryBase` に変わっています
 

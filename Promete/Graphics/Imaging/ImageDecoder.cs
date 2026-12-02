@@ -170,7 +170,7 @@ internal static class ImageDecoder
             }
         }
 
-        return new RgbaImage(width, height, pixels);
+        return RgbaImage.FromBuffer(width, height, pixels);
     }
 
     private static byte[] ReadScanlines(
@@ -198,7 +198,6 @@ internal static class ImageDecoder
         if (total > int.MaxValue)
             throw new InvalidDataException("PNG の画像サイズが大きすぎます。");
 
-        // zlib の圧縮率は最大でも約 1032 倍。宣言サイズがそれを超えるなら、確保前に壊れたデータとして弾く
         if (total > (compressed.Length * MaxZlibRatio) + 1024)
             throw new InvalidDataException("PNG の画像サイズが圧縮データに対して不正です。");
 
@@ -322,7 +321,6 @@ internal static class ImageDecoder
             if (paletteStart + ((long)count * paletteEntrySize) > data.Length)
                 throw new InvalidDataException("BMP のパレットが壊れています。");
 
-            // B,G,R(,予約) の並びを R,G,B へ並べ替える
             palette = new byte[count * 3];
             for (var i = 0; i < count; i++)
             {
@@ -344,7 +342,6 @@ internal static class ImageDecoder
                 if (data.Length < 70)
                     throw new InvalidDataException("BMP のヘッダーが壊れています。");
 
-                // 40 バイトのヘッダーではマスクがヘッダー直後に置かれ、V2 以降ではヘッダー内にある
                 maskR = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(54));
                 maskG = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(58));
                 maskB = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(62));
@@ -404,7 +401,7 @@ internal static class ImageDecoder
             }
         }
 
-        return new RgbaImage(width, height, pixels);
+        return RgbaImage.FromBuffer(width, height, pixels);
     }
 
     private static byte ExtractChannel(uint value, uint mask)

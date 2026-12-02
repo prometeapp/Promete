@@ -229,7 +229,7 @@ public class VulkanDesktopGameView : IGameView
             target.Extent.Width,
             target.Extent.Height
         );
-        return new RgbaImage((int)target.Extent.Width, (int)target.Extent.Height, pixels);
+        return RgbaImage.FromBuffer((int)target.Extent.Width, (int)target.Extent.Height, pixels);
     }
 
     private void OnLoad()

@@ -25,16 +25,9 @@ public readonly record struct GlyphRenderOptions(
     /// <summary>
     /// フォントサイズを丸める単位。
     /// </summary>
-    /// <remarks>
-    /// フォントサイズを連続的に変化させると、そのすべてが別のグリフとして
-    /// アトラスへ積まれてしまいます。丸めることでキャッシュの種類を抑えます。
-    /// </remarks>
     public const float SizeQuantum = 0.5f;
 
     /// <inheritdoc cref="GlyphRenderOptions(float, bool, FontStyle, int)" />
-    /// <remarks>
-    /// <c>with</c> 式による変更にも丸めが適用されるよう、設定時に丸めています。
-    /// </remarks>
     public float Size
     {
         get;

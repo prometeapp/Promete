@@ -25,8 +25,18 @@ public abstract class ContainableNode : Node
 
     protected ContainableNode()
     {
-        children.CollectionChanged += (_, _) => RequestSorting();
+        children.CollectionChanged += (_, _) =>
+        {
+            RequestSorting();
+            OnChildLayoutChanged(null);
+        };
     }
+
+    /// <summary>
+    /// 子ノードの増減、または子ノードのレイアウトに影響するプロパティの変化が起きたときに呼ばれます。
+    /// </summary>
+    /// <param name="child">変化した子ノード。子ノードの増減の場合は null。</param>
+    internal virtual void OnChildLayoutChanged(Node? child) { }
 
     /// <summary>
     /// ノードのソートを要求します。要求された場合、次のUpdateフレームでソートが行われます。
@@ -47,7 +57,6 @@ public abstract class ContainableNode : Node
             children[i].Update();
         }
 
-        // 破棄された子ノードを削除
         for (var i = children.Count - 1; i >= 0; i--)
         {
             if (!children[i].IsDestroyed)
@@ -91,7 +100,6 @@ public abstract class ContainableNode : Node
 
     protected void SortChildrenIfNeeded()
     {
-        // ソートが要求されている場合、ソートを行う
         if (!_isSortingRequested)
             return;
         SortedChildren = children.OrderBy(c => c.ZIndex).ToArray();

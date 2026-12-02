@@ -1,15 +1,73 @@
-## Unreleased
+## Promete 2.4.0
 
-### Promete
+レイアウト用のコンテナ (`StackContainer`、`Container.AutoSize`)、自由に変形できる `DeformedSprite`、ノードの合成モード (`BlendMode`)、実行中に切り替えられる VSync などを追加しました。
 
-#### Features
+### Features
 
+- ノードに合成モード `Node.BlendMode` を追加しました
+    - ノードを描画先に重ねる方法を、`BlendMode.Normal` / `Add` / `Multiply` / `Screen` / `Subtract` から選べます。既定は `Normal` で、従来と同じ見た目です
+    - `BlendMode` は、係数 (`BlendFactor`) と演算 (`BlendOperation`) を持つレコードです。独自の合成モードも作れます
+    - 標準のシェーダーは、premultiplied alpha で出力します。カスタムシェーダーは `ShaderProgram.WithPremultipliedOutput()` で、出力の形式を宣言できます。宣言しなければ、従来どおりストレートアルファとして扱うため、既存のシェーダーはそのまま動きます
+    - `Texture2D.IsPremultiplied` を追加しました。`RenderTexture` のテクスチャは `true` になります
+    - 合成モードが異なるノードは、同じバッチにまとめられません
+    - 一部の組み合わせには制約があります。詳しくはガイドを参照してください
+- 4 つの頂点を自由に指定できる `DeformedSprite` を追加しました (#68)
+    - `TopLeft` / `TopRight` / `BottomLeft` / `BottomRight` で、頂点を `Location` からの相対座標として指定します。`SetVertices` でまとめて設定することもできます
+    - 台形や平行四辺形のように変形しても、テクスチャが継ぎ目なく貼られます (凸四角形)。凹んだ四角形や辺が交差する四角形も描画できます
+    - `Size` と `Pivot` は頂点から自動で決まります
+- 実行中に VSync を切り替えられる `ITimeProvider.IsVsyncMode` を追加しました
+    - v1にあり、v2で対応が漏れていた機能です
+    - 垂直同期に対応しないバックエンドでは、設定しても無視されます
+    - Vulkan デスクトップバックエンドでも、切り替えがスワップチェーンに反映されます
+    - 切り替わったことを知らせる `SilkNetCommonTimeProvider.VsyncModeChanged` を公開しました
+- `Container.AutoSize` を追加しました
+    - 有効にすると、子ノードの位置・サイズ (回転・スケール・ピボットを含む外接矩形) に応じて `Size` が自動で決まります
+    - 子ノードの追加・削除や、位置・サイズなどの変更に追従します。入れ子の `AutoSize` コンテナも連鎖して更新されます
+    - `AutoSize` が有効な間、`Size` / `Width` / `Height` への代入は無視されます
+- `StackContainer` を追加しました
+    - 子ノードを縦または横に自動で積み重ねるコンテナです。`new StackContainer(StackDirection.Vertical, gap: 3) { ... }` のように使います
+    - 周囲の余白 `Padding`、並べる方向と直交する方向の揃え位置 `Align` (`Start` / `Center` / `End`) を指定できます
+    - `Size` は常に自動で決まります
+- `Node.NotifyLayoutChanged()` を追加しました
+    - カスタムノードが、サイズや描画範囲に影響するプロパティを独自に持つ場合に、値が変わったときに呼び出します
+    - `Location` / `Size` / `Scale` / `Angle` / `Pivot` や、`Sprite`・`Text` は自動で通知されます
 - 任意の矩形で画像を切り抜く `LoadSpriteSheet` / `LoadSpriteSheetAsync` を追加しました
     - サイズがバラバラの画像を詰め込んだアトラスのように、格子状ではない画像を、`RectInt` で直接指定して切り抜けます
     - 矩形は `params` で渡します。戻り値は、渡した矩形と同じ順序・同じ長さです。矩形同士が重なっていても構いません
     - パスを受け取る版と `Stream` を受け取る版があります。`TextureOptions` を渡す場合は、矩形より前に置きます
     - 画像の範囲外にはみ出す矩形や、幅・高さが 0 以下の矩形を渡すと `ArgumentException` が発生します
     - 得られたテクスチャが 1 枚の画像を共有する点は、格子状に切り抜く版と同じです
+- 画像のピクセルを読み書きできる `RgbaImage` を公開しました (#157)
+    - `RgbaImage.Load` で PNG / BMP を読み込み、`GetPixel` / `SetPixel` でピクセルの色を読み書きできます
+    - `Pixels` (読み取り専用) や `ToArray` で、RGBA8888 のバイト列として取得できます
+    - `new RgbaImage(width, height)` などで画像を作り、`SaveAsPng` で PNG として保存できます
+
+### Bug Fixes
+
+- `PieSprite` の `Percent` が 100 のとき、何も描画されなかった不具合を修正しました (OpenGL・Vulkan)
+- `FrameBuffer` をスプライトで描画すると、アルファが二重に掛かっていた不具合を修正しました
+    - 合成モードの追加に伴い、`RenderTexture` を premultiplied alpha として扱うようになったためです
+- `RenderTexture` のクリア色を、premultiply してからクリアするようにしました
+    - `Color.Transparent` (白・アルファ 0) でクリアしたとき、白く浮いていた問題が直ります
+    - 画面用の `RenderTexture` は、これまでどおり `App.BackgroundColor` をそのままクリアします。半透明の背景色でも、色は変わりません
+
+### Compatibility
+
+- GL の標準ランナーは、描画の最後でブレンド設定を v2.3 までの状態に戻します。前の状態に頼る独自のランナーでも、直前のノードの合成モードの影響を受けません
+- `GLDrawPrimitiveCommandRunner` と `GLDrawPieTextureCommandRunner` の `public` な `Draw` は、旧シグネチャのオーバーロードを残しています
+
+## Promete.Web 2.4.0
+
+`Promete` 2.4.0 に合わせて、`ITimeProvider.IsVsyncMode` に対応し、タッチ操作を改善しました。
+
+### Enhancements
+
+- `ITimeProvider.IsVsyncMode` に対応しました
+    - ブラウザの描画ループはディスプレイのリフレッシュに同期するため、常に `true` で、変更はできません
+- タッチ操作で、最初の 1 本の指だけをマウスとして扱うようにしました
+    - canvas の `touch-action` を無効にし、ブラウザのスクロールやズームに操作を取られないようにしました
+    - 指が複数あっても、2 本目以降の指はマウスの操作になりません
+    - `pointercancel` のときも、ボタンを離した扱いにします。ボタンが押されたままになりません
 
 ## Promete 2.3.1
 

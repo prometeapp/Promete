@@ -51,6 +51,7 @@ public class PieSprite(Texture2D? texture = null, Color? tintColor = default)
                 StartPercent = StartPercent,
                 Percent = Percent,
                 Material = Material,
+                BlendMode = BlendMode,
             }
         );
     }

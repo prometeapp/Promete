@@ -184,7 +184,6 @@ internal sealed class AudioRenderPipeline
                 }
             );
 
-            // 観測可能な状態はコマンド発行時点で即座に反映する
             _state = AudioRenderPipelineState.Playing;
         }
     }
@@ -252,7 +251,6 @@ internal sealed class AudioRenderPipeline
                 }
             );
 
-            // Time の get は即座にシーク後の値を返す必要があるため、カーソルも即時更新する
             _cursorFrames = Math.Max(0, frames);
         }
     }
@@ -321,12 +319,9 @@ internal sealed class AudioRenderPipeline
                 if (playedFrames >= segment.RenderedEnd)
                     continue;
 
-                // 履歴より古い位置（保持数を超えて破棄済み）は、残っている最古のセグメント開始位置に丸める
                 if (playedFrames < segment.RenderedStart)
                     return segment.CursorStart;
 
-                // ソースを等速消費したセグメントは線形補間できる。
-                // ループ・一時停止・終端などカーソルが不連続なセグメントは終端値で近似する（誤差は最大1バッファ）
                 var isLinear =
                     segment.CursorEnd - segment.CursorStart
                     == segment.RenderedEnd - segment.RenderedStart;
@@ -335,7 +330,6 @@ internal sealed class AudioRenderPipeline
                     : segment.CursorEnd;
             }
 
-            // 未再生キューがない（すべて再生済み）場合は、レンダリング済み位置がそのまま聴取位置
             return _cursorFrames;
         }
     }
@@ -433,7 +427,6 @@ internal sealed class AudioRenderPipeline
         var frame = 0;
         var zeroFillStreak = 0;
 
-        // バッファ内でソース終端をまたいでループ再生を継続できるよう、セグメント単位で充填する
         while (frame < frameCount)
         {
             if (
@@ -462,7 +455,6 @@ internal sealed class AudioRenderPipeline
             if (_state == AudioRenderPipelineState.Stopped)
                 return;
 
-            // ループ開始位置が終端以降にある等、読み進められないまま巻き戻しが繰り返される場合のガード
             zeroFillStreak = filledFrames == 0 ? zeroFillStreak + 1 : 0;
             if (zeroFillStreak >= 2)
             {
@@ -487,8 +479,6 @@ internal sealed class AudioRenderPipeline
             }
             else if (filledFrames < remainingFrames)
             {
-                // 終端ではないのに要求量を満たせない（非同期デコードの追い越し等）。
-                // カーソルは進めず、残りを無音で埋めて次のバッファで追いつくのを待つ
                 buffer[(frame * 2)..].Clear();
                 return;
             }
@@ -551,7 +541,6 @@ internal sealed class AudioRenderPipeline
                 _fadeElapsedSeconds = 0;
                 stopPlaying = () => StopPlaying?.Invoke();
 
-                // 以降のフレームは無音のまま
                 if (frame + 1 < buffer.Length / 2)
                     buffer[((frame + 1) * 2)..].Clear();
                 return;

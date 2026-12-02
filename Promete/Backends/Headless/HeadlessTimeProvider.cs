@@ -18,6 +18,7 @@ public class HeadlessTimeProvider : ITimeProvider
     public long TotalFrame { get; private set; }
     public int TargetFps { get; set; } = 60;
     public int TargetUps { get; set; } = 60;
+    public bool IsVsyncMode { get; set; }
     public float TimeScale { get; set; } = 1f;
 
     internal void Tick(double delta)
@@ -27,7 +28,6 @@ public class HeadlessTimeProvider : ITimeProvider
         DeltaTime = (float)delta * TimeScale;
         TotalFrame++;
 
-        // 1秒間に処理されたフレーム数を数え、区切りごとに FPS / UPS として反映する
         _frameCount++;
         _elapsedTime += (float)delta;
         if (_elapsedTime >= CountingInterval)

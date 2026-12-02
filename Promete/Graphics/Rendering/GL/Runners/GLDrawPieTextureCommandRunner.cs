@@ -26,6 +26,7 @@ public class GLDrawPieTextureCommandRunner(IGameView view) : CommandRunner<DrawP
     private int _uEndAngle;
     private int _uUvStart;
     private int _uUvEnd;
+    private int _uPremultipliedInput;
     private uint _vbo;
     private uint _vao;
     private uint _ebo;
@@ -40,7 +41,8 @@ public class GLDrawPieTextureCommandRunner(IGameView view) : CommandRunner<DrawP
             command.Height,
             command.StartPercent,
             command.Percent,
-            command.Material
+            command.Material,
+            command.BlendMode
         );
     }
 
@@ -55,7 +57,7 @@ public class GLDrawPieTextureCommandRunner(IGameView view) : CommandRunner<DrawP
     /// <param name="startPercent">描画開始位置のパーセント（0.0 ~ 100.0）。</param>
     /// <param name="percent">描画終了位置のパーセント（0.0 ~ 100.0）。</param>
     /// <param name="material">適用するマテリアル。null の場合はデフォルトシェーダーを使用します。</param>
-    public unsafe void Draw(
+    public void Draw(
         Texture2D texture,
         Matrix4x4 modelMatrix,
         Color color,
@@ -64,6 +66,30 @@ public class GLDrawPieTextureCommandRunner(IGameView view) : CommandRunner<DrawP
         float startPercent,
         float percent,
         Material? material = null
+    ) => Draw(texture, modelMatrix, color, width, height, startPercent, percent, material, null);
+
+    /// <summary>
+    /// ブレンディングの方法を指定して、PieSpriteを画面上に描画します (v2.4~)。
+    /// </summary>
+    /// <param name="texture">描画対象のテクスチャ。</param>
+    /// <param name="modelMatrix">モデル行列。</param>
+    /// <param name="color">テクスチャに反映するティントカラー。</param>
+    /// <param name="width">描画幅。</param>
+    /// <param name="height">描画高さ。</param>
+    /// <param name="startPercent">描画開始位置のパーセント（0.0 ~ 100.0）。</param>
+    /// <param name="percent">描画終了位置のパーセント（0.0 ~ 100.0）。</param>
+    /// <param name="material">適用するマテリアル。null の場合はデフォルトシェーダーを使用します。</param>
+    /// <param name="blendMode">ブレンディングの方法。null の場合は <see cref="BlendMode.Normal"/> を使用します。</param>
+    public unsafe void Draw(
+        Texture2D texture,
+        Matrix4x4 modelMatrix,
+        Color color,
+        float width,
+        float height,
+        float startPercent,
+        float percent,
+        Material? material,
+        BlendMode? blendMode
     )
     {
         PrometeApp.Current.ThrowIfNotMainThread();
@@ -90,7 +116,6 @@ public class GLDrawPieTextureCommandRunner(IGameView view) : CommandRunner<DrawP
             100f
         );
 
-        // パーセント→ラジアン変換（12時方向を0%にするため-90度オフセット）
         var startAngle = ((startPercent / 100.0f * 360.0f) - 90.0f) * MathF.PI / 180.0f;
         var endAngle = ((percent / 100.0f * 360.0f) - 90.0f) * MathF.PI / 180.0f;
 
@@ -99,13 +124,7 @@ public class GLDrawPieTextureCommandRunner(IGameView view) : CommandRunner<DrawP
         var uvEnd = texture.UvEnd;
 
         // 描画開始
-        gl.Enable(GLEnum.Blend);
-        gl.BlendFuncSeparate(
-            BlendingFactor.SrcAlpha,
-            BlendingFactor.OneMinusSrcAlpha, // RGB
-            BlendingFactor.One,
-            BlendingFactor.OneMinusSrcAlpha // Alpha
-        );
+        GLBlendState.Apply(gl, blendMode, material);
 
         // シェーダー選択: カスタムマテリアルがある場合はそのプログラムを使用
         var program = material is { } mat ? (uint)mat.Shader.Handle : _shader;
@@ -154,6 +173,7 @@ public class GLDrawPieTextureCommandRunner(IGameView view) : CommandRunner<DrawP
             gl.Uniform1(_uEndAngle, endAngle);
             gl.Uniform2(_uUvStart, uvStart.X, uvStart.Y);
             gl.Uniform2(_uUvEnd, uvEnd.X, uvEnd.Y);
+            gl.Uniform1(_uPremultipliedInput, texture.IsPremultiplied ? 1 : 0);
         }
 
         // 描画
@@ -162,6 +182,7 @@ public class GLDrawPieTextureCommandRunner(IGameView view) : CommandRunner<DrawP
         gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ebo);
         gl.DrawElements(PrimitiveType.Triangles, 6, DrawElementsType.UnsignedInt, null);
         gl.BindVertexArray(0);
+        GLBlendState.Restore(gl);
     }
 
     private void EnsureInitialized()
@@ -252,7 +273,6 @@ public class GLDrawPieTextureCommandRunner(IGameView view) : CommandRunner<DrawP
         gl.BindBuffer(BufferTargetARB.ArrayBuffer, 0);
         gl.BindVertexArray(0);
 
-        // 頂点数を減らすため、インデックスバッファを用意する
         _ebo = gl.GenBuffer();
         Span<uint> indices = [0, 1, 3, 1, 2, 3];
         gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ebo);
@@ -263,6 +283,7 @@ public class GLDrawPieTextureCommandRunner(IGameView view) : CommandRunner<DrawP
         _uProjection = gl.GetUniformLocation(_shader, "uProjection");
         _uTexture0 = gl.GetUniformLocation(_shader, "uTexture0");
         _uTintColor = gl.GetUniformLocation(_shader, "uTintColor");
+        _uPremultipliedInput = gl.GetUniformLocation(_shader, "uPremultipliedInput");
         _uStartAngle = gl.GetUniformLocation(_shader, "uStartAngle");
         _uEndAngle = gl.GetUniformLocation(_shader, "uEndAngle");
         _uUvStart = gl.GetUniformLocation(_shader, "uUvStart");

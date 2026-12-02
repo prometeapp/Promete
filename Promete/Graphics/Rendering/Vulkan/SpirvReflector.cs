@@ -60,13 +60,9 @@ internal static class SpirvReflector
             var opcode = words[index] & 0xFFFF;
             var wordCount = (int)(words[index] >> 16);
 
-            // 宣言長が 0 だと前進できず、残りワード数を超えていると読み出しが
-            // 境界を越えるため、どちらも打ち切る。
             if (wordCount < 1 || index + wordCount > words.Length)
                 break;
 
-            // 各 case の when はオペランドを読むのに必要な命令長を満たすかの検査。
-            // 満たさない命令は読み飛ばす。
             switch (opcode)
             {
                 case OpName when wordCount >= 3:

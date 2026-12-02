@@ -27,6 +27,7 @@ sidebar:
 | `Shape` | 図形（線、矩形、円など）を表示 |
 | `Tilemap` | タイルマップを表示 |
 | `NineSliceSprite` | 9スライス画像を表示 |
+| `DeformedSprite` | 4頂点を指定してテクスチャを変形して表示 (v2.4~) |
 | `Container` | 他のノードをグループ化 |
 
 ## ノードの基本プロパティ
@@ -48,6 +49,7 @@ node.Height = 64;               // 高さ（Size.Yと同じ）
 // 表示制御
 node.IsVisible = true;          // 表示/非表示
 node.ZIndex = 1;                // 描画順序（大きいほど手前）
+node.BlendMode = BlendMode.Add; // 合成モード (v2.4~)
 
 // その他
 node.Name = "PlayerSprite";     // ノード名（デバッグ用）

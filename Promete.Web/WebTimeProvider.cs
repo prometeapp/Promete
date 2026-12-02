@@ -28,6 +28,12 @@ internal sealed class WebTimeProvider : ITimeProvider
 
     public int TargetUps { get; set; } = 60;
 
+    public bool IsVsyncMode
+    {
+        get => true;
+        set { }
+    }
+
     public float TimeScale { get; set; } = 1f;
 
     internal void Tick(double delta)

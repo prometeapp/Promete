@@ -40,6 +40,7 @@ public abstract class Node
                 return;
             _location = value;
             _isModelMatrixDirty = true;
+            NotifyLayoutChanged();
         }
     }
 
@@ -55,6 +56,7 @@ public abstract class Node
                 return;
             _scale = value;
             _isModelMatrixDirty = true;
+            NotifyLayoutChanged();
         }
     }
 
@@ -70,6 +72,7 @@ public abstract class Node
                 return;
             _size = value;
             _isModelMatrixDirty = true;
+            NotifyLayoutChanged();
         }
     }
 
@@ -85,6 +88,7 @@ public abstract class Node
                 return;
             _angle = value;
             _isModelMatrixDirty = true;
+            NotifyLayoutChanged();
         }
     }
 
@@ -98,6 +102,12 @@ public abstract class Node
     /// null の場合はデフォルトシェーダーで描画します。
     /// </summary>
     public Material? Material { get; set; }
+
+    /// <summary>
+    /// このノードを描画先に合成するときのブレンディングの方法を取得または設定します (v2.4~)。
+    /// 既定値は <see cref="Graphics.BlendMode.Normal"/> です。
+    /// </summary>
+    public BlendMode BlendMode { get; set; } = BlendMode.Normal;
 
     /// <summary>
     /// このノードの幅を取得または設定します。
@@ -140,7 +150,7 @@ public abstract class Node
     /// 単位は、このノードの幅・高さを 1 とした相対座標です。<br />
     /// 幅・高さのいずれかが 0 の場合、中心点は無効化されます。
     /// </remarks>
-    public Vector Pivot
+    public virtual Vector Pivot
     {
         get => _pivot;
         set
@@ -149,6 +159,7 @@ public abstract class Node
                 return;
             _pivot = value;
             _isModelMatrixDirty = true;
+            NotifyLayoutChanged();
         }
     }
 
@@ -279,7 +290,7 @@ public abstract class Node
     /// <summary>
     /// 親を含まない、このノード単体の変換行列を作成します。
     /// </summary>
-    private Matrix4x4 CreateLocalMatrix() =>
+    internal Matrix4x4 CreateLocalMatrix() =>
         Matrix4x4.CreateTranslation(-Pivot.X * Size.X, -Pivot.Y * Size.Y, 0)
         * Matrix4x4.CreateScale(Scale.X, Scale.Y, 1)
         * Matrix4x4.CreateRotationZ(Angle.ToRadians())
@@ -299,8 +310,6 @@ public abstract class Node
     {
         var sx = MathF.Sqrt((m.M11 * m.M11) + (m.M12 * m.M12));
 
-        // 回転なしなら対角成分がそのままスケールになる。(-1, 1) のような反転も、そのまま返せる。
-        // X のスケールが 0 の場合は角度が決まらないので、同じ扱いにする。
         if ((m.M12 == 0 && m.M21 == 0) || sx == 0)
         {
             scale = (m.M11, m.M22);
@@ -308,10 +317,23 @@ public abstract class Node
             return;
         }
 
-        // 回転ありの場合、反転は Y に寄せる（(-1, 1) と (1, -1) + 180° は同じ変換）。
         var det = (m.M11 * m.M22) - (m.M12 * m.M21);
         scale = (sx, det / sx);
         angle = Angle.FromRadians(MathF.Atan2(m.M12, m.M11));
+    }
+
+    /// <summary>
+    /// このノードのレイアウトに影響するプロパティが変化したことを、親ノードに通知します。
+    /// </summary>
+    /// <remarks>
+    /// 位置・サイズ・スケール・角度・ピボットなど、見た目の範囲が変わる値を変更したときに呼び出してください。<br />
+    /// <see cref="Container.AutoSize"/> など、子のレイアウトに依存するノードが再計算を行います。<br />
+    /// カスタムノードで、サイズや描画範囲に影響するプロパティを独自に追加・オーバーライドする場合は、値が変わったときにこのメソッドを呼び出す必要があります。
+    /// <see cref="Node"/> 標準のプロパティは自動的に通知されます。
+    /// </remarks>
+    protected void NotifyLayoutChanged()
+    {
+        Parent?.OnChildLayoutChanged(this);
     }
 
     protected virtual void OnUpdate() { }

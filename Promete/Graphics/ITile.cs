@@ -49,6 +49,7 @@ public interface ITile
                 Width = map.TileSize.X,
                 Height = map.TileSize.Y,
                 Pivot = tileLocation * map.TileSize,
+                BlendMode = map.BlendMode,
             }
         );
     }

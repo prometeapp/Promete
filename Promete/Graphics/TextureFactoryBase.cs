@@ -18,7 +18,6 @@ namespace Promete.Graphics;
 /// 画像の読み込みや切り抜きなどの処理は、この基底クラスが提供します。
 /// 必要に応じて、各 virtual メソッドをオーバーライドして最適化することもできます。
 /// その場合、引数の検証などの基底クラスの処理は、オーバーライドした側の責任になります。
-/// <see cref="TextureOptions"/> を受け取るオーバーロードが実処理を担い、受け取らないオーバーロードは既定の設定でそちらを呼びます。
 /// </remarks>
 public abstract class TextureFactoryBase
 {
@@ -417,7 +416,6 @@ public abstract class TextureFactoryBase
     /// 指定したパスからテクスチャを非同期に読み込みます。
     /// </summary>
     /// <remarks>
-    /// 画像のデコードはスレッドプールで行い、GPU への転送は <see cref="UploadTextureAsync"/> を介して行います。
     /// 転送を開始した後のキャンセルは無視され、テクスチャが返されます。
     /// </remarks>
     /// <param name="path">画像ファイルのパス。</param>
@@ -662,7 +660,7 @@ public abstract class TextureFactoryBase
     /// </summary>
     internal Texture2D LoadFromImage(RgbaImage image, TextureOptions options = default)
     {
-        return Create(image.Pixels, (image.Width, image.Height), options);
+        return Create(image.Buffer, (image.Width, image.Height), options);
     }
 
     /// <summary>
@@ -749,7 +747,7 @@ public abstract class TextureFactoryBase
             return [];
 
         var handle = UploadTexture(
-            new TextureUploadRequest(bmp.Pixels, (bmp.Width, bmp.Height), options)
+            new TextureUploadRequest(bmp.Buffer, (bmp.Width, bmp.Height), options)
         );
         return CreateSpriteSheetCells(handle, bmp, rects);
     }
@@ -786,7 +784,7 @@ public abstract class TextureFactoryBase
             return [];
 
         cancellationToken.ThrowIfCancellationRequested();
-        var handle = await UploadTextureAsync(bmp.Pixels, (bmp.Width, bmp.Height), options);
+        var handle = await UploadTextureAsync(bmp.Buffer, (bmp.Width, bmp.Height), options);
         return CreateSpriteSheetCells(handle, bmp, rects);
     }
 
@@ -857,7 +855,6 @@ public abstract class TextureFactoryBase
         var width = (float)bmp.Width;
         var height = (float)bmp.Height;
 
-        // 全セルが 1 枚のテクスチャを共有するので、最初の 1 つが破棄された時点で解放し、以降は何もしない
         var released = false;
         void Release(Texture2D _)
         {
@@ -906,7 +903,6 @@ public abstract class TextureFactoryBase
         var pieces = Slice9(img, left, top, right, bottom);
         cancellationToken.ThrowIfCancellationRequested();
 
-        // 9 枚の転送は同時に依頼する。メインスレッドへの委譲でも、1 フレームで完了させるため
         var textures = await Task.WhenAll(
             pieces.Select(piece => LoadFromImageAsync(piece, options, cancellationToken))
         );
@@ -921,7 +917,7 @@ public abstract class TextureFactoryBase
     {
         cancellationToken.ThrowIfCancellationRequested();
         var size = new VectorInt(image.Width, image.Height);
-        var handle = await UploadTextureAsync(image.Pixels, size, options);
+        var handle = await UploadTextureAsync(image.Buffer, size, options);
         return new Texture2D(handle, size, _destroy);
     }
 

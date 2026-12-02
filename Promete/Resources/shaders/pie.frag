@@ -7,6 +7,7 @@ uniform float uStartAngle;  // ラジアン
 uniform float uEndAngle;    // ラジアン
 uniform vec2 uUvStart;      // テクスチャ内のUV開始位置 (スプライトシート対応)
 uniform vec2 uUvEnd;        // テクスチャ内のUV終了位置
+uniform bool uPremultipliedInput; // テクスチャが premultiplied alpha で格納されているか
 
 out vec4 FragColor;
 
@@ -33,8 +34,12 @@ void main()
     if (endNorm < 0.0) endNorm += TWO_PI;
 
     // クリッピング判定
+    // 開始0%・終了100%のように掃引角がちょうど一周だと、正規化後に開始と終了が一致して空になる。
+    // 一周以上の掃引は全周として扱う
     bool inRange = false;
-    if (endNorm >= startNorm) {
+    if (uEndAngle - uStartAngle >= TWO_PI - 0.0001) {
+        inRange = true;
+    } else if (endNorm >= startNorm) {
         // 通常ケース
         inRange = (angle >= startNorm && angle <= endNorm);
     } else {
@@ -49,5 +54,8 @@ void main()
 
     // テクスチャサンプリング
     // fUv (0~1) はクリッピング判定専用。サンプリングはテクスチャのUV範囲へ写像する
-    FragColor = texture(uTexture0, mix(uUvStart, uUvEnd, fUv)) * uTintColor;
+    vec4 c = texture(uTexture0, mix(uUvStart, uUvEnd, fUv));
+
+    if (!uPremultipliedInput) c.rgb *= c.a;
+    FragColor = c * vec4(uTintColor.rgb * uTintColor.a, uTintColor.a);
 }

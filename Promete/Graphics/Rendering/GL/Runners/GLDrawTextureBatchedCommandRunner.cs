@@ -28,6 +28,7 @@ internal class GLDrawTextureBatchedCommandRunner(IGameView view)
     private uint _shader;
     private int _uProjection;
     private int _uTexture0;
+    private int _uPremultipliedInput;
     private uint _vao;
     private uint _vbo;
     private uint _ebo;
@@ -47,14 +48,18 @@ internal class GLDrawTextureBatchedCommandRunner(IGameView view)
 
     public override void Execute(DrawTextureBatchedCommand command)
     {
-        DrawInstanced(command.Items, command.Material);
+        DrawInstanced(command.Items, command.Material, command.BlendMode);
     }
 
     /// <summary>
     /// バッチをインスタンシングで描画します。件数が1の場合もこちらを使用します。
     /// <paramref name="material"/> が非 null の場合はそのシェーダーを使用し、カスタム Uniform を適用します。
     /// </summary>
-    private unsafe void DrawInstanced(List<DrawTextureCommand> items, Material? material)
+    private unsafe void DrawInstanced(
+        List<DrawTextureCommand> items,
+        Material? material,
+        BlendMode blendMode
+    )
     {
         if (items.Count == 0)
             return;
@@ -110,7 +115,6 @@ internal class GLDrawTextureBatchedCommandRunner(IGameView view)
             _instanceData[offset + 18] = c.B / 255f;
             _instanceData[offset + 19] = c.A / 255f;
 
-            // UV座標（シェーダー側でmix補間するため、Y反転は不要）
             var uvStart = cmd.Texture.UvStart;
             var uvEnd = cmd.Texture.UvEnd;
             _instanceData[offset + 20] = uvStart.X;
@@ -129,13 +133,7 @@ internal class GLDrawTextureBatchedCommandRunner(IGameView view)
         gl.BindBuffer(BufferTargetARB.ArrayBuffer, 0);
 
         // 描画
-        gl.Enable(GLEnum.Blend);
-        gl.BlendFuncSeparate(
-            BlendingFactor.SrcAlpha,
-            BlendingFactor.OneMinusSrcAlpha,
-            BlendingFactor.One,
-            BlendingFactor.OneMinusSrcAlpha
-        );
+        GLBlendState.Apply(gl, blendMode, material);
 
         // シェーダー選択: カスタムマテリアルがある場合はそのプログラムを使用
         var program = material is { } mat ? (uint)mat.Shader.Handle : _shader;
@@ -160,6 +158,7 @@ internal class GLDrawTextureBatchedCommandRunner(IGameView view)
             // デフォルトシェーダー: キャッシュ済みロケーションを使用
             gl.UniformMatrix4(_uProjection, 1, false, (float*)&projection);
             gl.Uniform1(_uTexture0, 0);
+            gl.Uniform1(_uPremultipliedInput, items[0].Texture.IsPremultiplied ? 1 : 0);
         }
 
         gl.BindVertexArray(_vao);
@@ -172,6 +171,7 @@ internal class GLDrawTextureBatchedCommandRunner(IGameView view)
             (uint)count
         );
         gl.BindVertexArray(0);
+        GLBlendState.Restore(gl);
     }
 
     private void EnsureInitialized()
@@ -315,6 +315,7 @@ internal class GLDrawTextureBatchedCommandRunner(IGameView view)
         // uniform location をキャッシュ
         _uProjection = gl.GetUniformLocation(_shader, "uProjection");
         _uTexture0 = gl.GetUniformLocation(_shader, "uTexture0");
+        _uPremultipliedInput = gl.GetUniformLocation(_shader, "uPremultipliedInput");
     }
 
     private unsafe void EnsureInstanceBufferCapacity(int count)

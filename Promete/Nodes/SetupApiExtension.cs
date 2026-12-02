@@ -129,6 +129,17 @@ public static class SetupApiExtension
     }
 
     /// <summary>
+    /// ノードを描画先に合成するときのブレンディングの方法を設定します (v2.4~)
+    /// </summary>
+    /// <returns></returns>
+    public static T BlendMode<T>(this T node, Graphics.BlendMode blendMode)
+        where T : Node
+    {
+        node.BlendMode = blendMode;
+        return node;
+    }
+
+    /// <summary>
     /// ノードのピボット位置をベクトルで設定します
     /// </summary>
     /// <returns></returns>

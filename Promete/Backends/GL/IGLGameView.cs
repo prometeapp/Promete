@@ -3,10 +3,6 @@ namespace Promete.Backends.GL;
 /// <summary>
 /// OpenGL 系バックエンドの <see cref="IGameView"/> が公開する、GL 描画に必要な情報です。
 /// </summary>
-/// <remarks>
-/// GL ランナーはこのインターフェースだけに依存するため、ウィンドウの実装
-/// (デスクトップの Silk.NET ウィンドウ、ブラウザの canvas など) を問いません。
-/// </remarks>
 public interface IGLGameView : IGameView
 {
     /// <summary>

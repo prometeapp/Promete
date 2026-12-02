@@ -81,7 +81,6 @@ internal static unsafe class SystemFontScanner
         }
         catch (Exception)
         {
-            // アクセス権のないディレクトリは読み飛ばす
             yield break;
         }
 

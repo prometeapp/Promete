@@ -388,7 +388,6 @@ internal sealed unsafe class VulkanResourceManager : IDisposable
                 in region
             );
 
-            // サンプリング時のレイアウト管理を単純化するため General に統一する
             _ctx.TransitionImageLayout(
                 cmd,
                 image,

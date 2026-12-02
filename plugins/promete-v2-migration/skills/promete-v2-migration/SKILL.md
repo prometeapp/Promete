@@ -44,6 +44,7 @@ Promete v1 のプロジェクトを v2 に移行する。v2 では `IWindow` が
   - v1 の Promete は `SixLabors.ImageSharp.Drawing` (`SixLabors.Fonts` を含む) と `Silk.NET` メタパッケージを参照していたため、利用側は直接参照なしにこれらを使えていた
   - v2 で推移的に入るのは `Promete.Silk.{Windowing, Input, OpenGL, OpenAL, Maths, Vulkan, Vulkan.Extensions.KHR, Shaderc}` だけ。`SixLabors.*` は一切入らない
   - `SixLabors.ImageSharp` / `SixLabors.Fonts` / `SixLabors.ImageSharp.Drawing` を使っている場合は、自分で `PackageReference` を追加する
+    - ImageSharp の用途が PNG / BMP の読み込み・ピクセルの読み書き・PNG 保存だけなら、Promete v2.4 以降の `Promete.Graphics.Imaging.RgbaImage` (`Load` / `GetPixel` / `SetPixel` / `Pixels` / `ToArray` / `SaveAsPng`) で置き換えられる。対象の Promete が v2.4 未満なら ImageSharp を追加する
   - 画像の読み込みは Promete 自前の実装になり、対応形式は PNG と BMP のみ。JPEG / GIF などを `Load` している場合は PNG へ変換する
   - 上記以外の Silk.NET のサブシステムを使っている場合は、upstream の `Silk.NET.*` ではなく `Promete.Silk.*` を、Promete と同じバージョン (`2.23.0-prmt.1.0.0`) で追加する
 - `Microsoft.Extensions.DependencyInjection` を直接参照している場合は、Promete v2 が要求する 10.x 以上にする。8.x のままだとダウングレード警告 (NU1605) になる
@@ -55,7 +56,7 @@ Promete v1 のプロジェクトを v2 に移行する。v2 では `IWindow` が
 
 - **v1 の単位の違い**: `Vector.Angle()` / `Vector.Rotate(float)` はラジアン、`Node.Angle` は度数法だった。機械的に `.Degrees` を付けると誤る。ラジアンだった箇所には `.Radians` を使う
 - **オーディオのサンプル数**: v1 の `Samples` は全チャンネル合計のサンプル数、v2 の `Frames` は 1 チャンネルあたりのフレーム数。`BufferSize` も同じく単位が変わっている
-- **コンパイルが通っても動かない `IWindow` のメンバー**: `IWindow.Run(WindowOptions)` は `NotSupportedException` をスローし、`IWindow.IsVsyncMode` への設定は反映されない。`IWindow` を使い続けず、置き換えきること
+- **コンパイルが通っても動かない `IWindow` のメンバー**: `IWindow.Run(WindowOptions)` は `NotSupportedException` をスローし、`IWindow.IsVsyncMode` への設定は v2.3 以前では反映されない。`IWindow` を使い続けず、置き換えきること
 - **`Render` イベントのタイミング**: v1 の `window.Render` はシーン描画の後に呼ばれていたが、v2 の `App.Render` はシーンのコマンド収集後・描画の実行前に呼ばれる。GL を直接呼んで重ね描きしていたハンドラは `App.PostRender` に移す ([references/window-time-app.md](references/window-time-app.md))
 - **スプライトシートの破棄**: v2 の `LoadSpriteSheet` は全セルが 1 枚のテクスチャを共有する。セルを 1 つ `Dispose` すると全セルが使えなくなる ([references/rendering.md](references/rendering.md))
 - **警告を握りつぶさない**: CS0618 を `#pragma warning disable` や `NoWarn` で消さず、API を置き換えて解消する

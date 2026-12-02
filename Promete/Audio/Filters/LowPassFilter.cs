@@ -13,7 +13,6 @@ public sealed class LowPassFilter : IAudioFilter
     private const float DefaultMix = 1f;
     private const float MinCutoffFrequency = 10f;
 
-    // 自動メイクアップゲインの安全域: 補正は最大+12dB(4倍)まで、無音に近い入力では補正値を更新しない
     private const float MaxMakeupGain = 4f;
     private const float MinMakeupGain = 0.25f;
     private const float SilenceRmsThreshold = 1e-4f;
@@ -150,12 +149,10 @@ public sealed class LowPassFilter : IAudioFilter
         var dryRms = Math.Sqrt(drySquaredSum / Math.Max(1, buffer.Length));
         var outRms = Math.Sqrt(outSquaredSum / Math.Max(1, buffer.Length));
 
-        // 無音に近い入力では比率が発散するため、補正値の更新を凍結する
         if (dryRms > SilenceRmsThreshold && outRms > SilenceRmsThreshold)
         {
             var targetGain = Math.Clamp((float)(dryRms / outRms), MinMakeupGain, MaxMakeupGain);
 
-            // バッファ長に応じた1次ローパス平滑化（時定数 MakeupSmoothingTimeConstant 秒）
             var bufferSeconds = frameCount / (float)Math.Max(1, sampleRate);
             var smoothing = 1f - MathF.Exp(-bufferSeconds / MakeupSmoothingTimeConstant);
             _makeupGain += (targetGain - _makeupGain) * smoothing;

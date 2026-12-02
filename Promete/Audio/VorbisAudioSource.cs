@@ -35,7 +35,6 @@ public class VorbisAudioSource : IAudioSource, IDisposable
         Frames = (int)reader.TotalSamples;
         _store = new float[reader.TotalSamples * reader.Channels];
 
-        // 別スレッドで非同期にデータを読み込む
         Task.Factory.StartNew(() =>
         {
             var temp = new float[1000];

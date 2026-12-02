@@ -199,7 +199,7 @@ public class OpenGLDesktopGameView : IGLGameView
         var width = ActualWidth * Scale;
         var height = ActualHeight * Scale;
         var pixels = _screenshotBuffer.AsSpan(0, width * height * 4).ToArray();
-        return new RgbaImage(width, height, pixels).FlipVertical();
+        return RgbaImage.FromBuffer(width, height, pixels).FlipVertical();
     }
 
     private void OnLoad()

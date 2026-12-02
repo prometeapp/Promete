@@ -7,10 +7,6 @@ namespace Promete.Web.Input;
 /// ブラウザの入力を Silk.NET の <see cref="IInputContext"/> として見せる実装です。
 /// キーボードとマウスのみで、ゲームパッドは未対応です。
 /// </summary>
-/// <remarks>
-/// JavaScript (<c>input.js</c>) が DOM のイベントを溜め、毎フレームの先頭で <see cref="Apply"/> がまとめて反映します。
-/// フレームの途中で入力の状態が変わることはありません。
-/// </remarks>
 internal sealed class WebInputContext : IInputContext
 {
     private readonly List<string> _deferred = [];
@@ -38,11 +34,6 @@ internal sealed class WebInputContext : IInputContext
     /// <summary>
     /// 溜まった入力イベントを、発生した順に反映します。毎フレームの更新の前に 1 回呼びます。
     /// </summary>
-    /// <remarks>
-    /// 1 フレームで反映する状態の変化は、キーとボタンごとに 1 回までです。
-    /// 同じフレームに押下と解放の両方があれば、解放 (とそれ以降の同じキーのイベント) を次のフレームに持ち越します。
-    /// これにより、毎フレームのポーリングでも、押した瞬間を取りこぼしません。
-    /// </remarks>
     /// <param name="events">JavaScript が溜めたイベント。形式は <c>input.js</c> を参照。</param>
     public void Apply(IReadOnlyList<string> events)
     {

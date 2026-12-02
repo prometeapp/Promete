@@ -31,7 +31,6 @@ internal sealed class PngPixelConverter
         _palette = palette;
         _transparency = transparency;
 
-        // グレースケールと RGB の tRNS は、透明にする色 (16bit 固定) を指す
         var keyLength = colorType switch
         {
             0 => 2,

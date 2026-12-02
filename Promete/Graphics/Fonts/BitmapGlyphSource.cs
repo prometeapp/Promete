@@ -104,7 +104,7 @@ public sealed class BitmapGlyphSource : IGlyphSource, INamedGlyphSource
             if (y + cellSize.Y > image.Height)
                 throw new ArgumentException("画像に対して文字数が多すぎます。", nameof(characters));
 
-            source.Register(rune, image.Crop(x, y, cellSize.X, cellSize.Y).Pixels, cellSize);
+            source.Register(rune, image.Crop(x, y, cellSize.X, cellSize.Y).Buffer, cellSize);
             index++;
         }
 
@@ -122,7 +122,7 @@ public sealed class BitmapGlyphSource : IGlyphSource, INamedGlyphSource
     {
         var image = ImageDecoder.Decode(path);
         var size = new VectorInt(image.Width, image.Height);
-        Register(codepoint, image.Pixels, size, bearing, advance);
+        Register(codepoint, image.Buffer, size, bearing, advance);
     }
 
     /// <summary>
@@ -138,7 +138,7 @@ public sealed class BitmapGlyphSource : IGlyphSource, INamedGlyphSource
     {
         var image = ImageDecoder.Decode(path);
         var size = new VectorInt(image.Width, image.Height);
-        return Register(name, image.Pixels, size, bearing, advance);
+        return Register(name, image.Buffer, size, bearing, advance);
     }
 
     /// <summary>
@@ -279,7 +279,6 @@ public sealed class BitmapGlyphSource : IGlyphSource, INamedGlyphSource
     /// </summary>
     private int GetScale(float size)
     {
-        // 既定の丸めは偶数寄せのため、2.5 倍などが意図せず縮小されてしまう
         return Math.Max(1, (int)MathF.Round(size / _nativeSize, MidpointRounding.AwayFromZero));
     }
 

@@ -74,8 +74,6 @@ public sealed unsafe class VulkanValidationHook : IVulkanInstanceHook, IDisposab
             PfnUserCallback = (DebugUtilsMessengerCallbackFunctionEXT)DebugCallback,
         };
 
-        // コールバックは静的関数ポインタとして渡るため、インスタンスを静的に保持する。
-        // プラグインはシングルトンとして登録されるので、実質 1 つに限られる
         _current = this;
 
         var result = _debugUtils.CreateDebugUtilsMessenger(
@@ -116,7 +114,6 @@ public sealed unsafe class VulkanValidationHook : IVulkanInstanceHook, IDisposab
             return;
         _disposed = true;
 
-        // インスタンス破棄は OnInstanceDestroying で行うため、ここでは参照を落とすのみ
         _debugUtils = null;
         if (ReferenceEquals(_current, this))
             _current = null;

@@ -173,6 +173,25 @@ public class SettingsScene(GameSettings settings, Keyboard keyboard) : Scene
 コンストラクタがゲーム開始時に呼ばれる前提でコードを書かないよう注意してください。
 
 なお、次に述べる「特別なインターフェイス」を実装したプラグインに限り、ゲーム開始時にインスタンス化されます。
+ゲーム開始時には、次の順番で処理されます。
+
+1. 特別なインターフェイスを実装したプラグインを、`Use`した順に生成する。コンストラクタで受け取る別のプラグインがまだ生成されていなければ、そちらが先に生成される
+2. `IInitializable` の `OnStart` を、`Use`した順に呼び出す
+3. 最初のシーンを読み込む
+
+特別なインターフェイスを実装していないプラグインは、`Use`しただけでは生成されません。
+たとえば `CoroutineManager` は、シーンや他のプラグインへの注入などで、初めて必要になったときに生成されます。
+
+そのため、コンストラクタで `app.Update` などのイベントを購読するプラグインには、次の2点が当てはまります。
+
+- どこからも注入・取得されなければ生成されないため、購読もされません
+- 購読の順番は生成された順で決まります。`Use`した順と一致するとは限りません
+
+実行順に依存する処理は、1つのプラグインにまとめるのが安全です。
+
+:::caution
+`Use<TPlugin, TImpl>()` のようにインターフェイスと実装を分けて登録した場合、現在は `TImpl` が特別なインターフェイスを実装していても、`OnStart`・`OnUpdate`・`Dispose` はこの仕組みでは呼び出されません。`OnStart` や `OnUpdate` を使うプラグインは `Use<T>()` で登録してください。
+:::
 
 ## 特別なインターフェイス
 
@@ -199,14 +218,16 @@ public class TestPlugin : IInitializable
 `IUpdatable` インターフェイスを実装することで、ゲームループ（フレーム更新）ごとに呼び出されるメソッドを定義できます。
 
 ```csharp
-public class TestPlugin : IInitializable
+public class TestPlugin : IUpdatable
 {
-    public void OnStart()
+    public void OnUpdate()
     {
-        Console.WriteLine("ゲームが起動しました。");
+        // 毎フレームの処理
     }
 }
 ```
+
+呼び出されるタイミングは[1フレームの処理順](/guide/manual/app/#1フレームの処理順)を参照してください。
 
 ### System.IDisposable
 

@@ -203,7 +203,6 @@ public sealed class PrometeApp : IDisposable
             plugin.Dispose();
         _provider.Dispose();
 
-        // 破棄済みのインスタンスが Current として参照され続けないようにする
         if (Current == this)
             Current = null!;
     }
@@ -351,8 +350,6 @@ public sealed class PrometeApp : IDisposable
     public bool TryGetPlugin<T>([NotNullWhen(true)] out T? plugin)
         where T : class
     {
-        // バックエンドの OnInitialize はサービスプロバイダ構築前に走る。その時点では
-        // インスタンスとして登録されたプラグインだけを解決できる。
         if (_provider is null)
         {
             return TryGetRegisteredInstance(out plugin);
@@ -402,7 +399,6 @@ public sealed class PrometeApp : IDisposable
         }
         catch
         {
-            // 破棄済みのシーンを現在のシーンとして残すと、次の遷移で二重に破棄してしまう
             _currentScene = null;
             throw;
         }
@@ -443,7 +439,6 @@ public sealed class PrometeApp : IDisposable
         }
         catch
         {
-            // プッシュ前の状態に戻す。戻さないと、現在のシーンがスタックにも残ったままになる
             if (previous != null)
             {
                 _sceneStack.Pop();
@@ -599,7 +594,6 @@ public sealed class PrometeApp : IDisposable
             throw new InvalidOperationException("コマンドキューが登録されていません。");
         }
 
-        // 前フレームの描画命令はすべて処理済みのため、ここでアトラスを整理できる
         GlyphAtlas.TrimIfNeeded();
 
         var queue = _renderCommandQueue;
@@ -611,7 +605,9 @@ public sealed class PrometeApp : IDisposable
             ActualHeight = View.ActualHeight,
         };
 
-        using (_screenBlitter.ScreenRenderTexture.BeginCapture(BackgroundColor))
+        using (
+            _screenBlitter.ScreenRenderTexture.BeginCaptureWithStraightClearColor(BackgroundColor)
+        )
         {
             queue.Clear();
             PreRender?.Invoke();
@@ -685,8 +681,6 @@ public sealed class PrometeApp : IDisposable
         // DefaultScene を明示的に登録
         _services.AddTransient<DefaultScene>();
 
-        // エントリアセンブリに加え、UseScenesFrom で指定されたアセンブリも探索する。
-        // ブラウザ (WebAssembly) などエントリアセンブリを取得できない環境では、UseScenesFrom だけを使う。
         var assemblies = new List<Assembly>();
         if (Assembly.GetEntryAssembly() is { } entryAsm)
         {
@@ -718,7 +712,6 @@ public sealed class PrometeApp : IDisposable
     {
         foreach (var (type, factory) in SceneRegistry.GetScenesIn(assembly))
         {
-            // ファクトリを渡すので DI 側がコンストラクタをリフレクションで探す必要がない。
             _services.AddTransient(type, factory);
         }
     }
@@ -769,7 +762,6 @@ public sealed class PrometeApp : IDisposable
         {
             ArgumentNullException.ThrowIfNull(assembly);
 
-            // ライブラリ内の internal なシーンは、そのアセンブリに触れるまで登録されない。
             SceneRegistry.EnsureRegistered(assembly);
 
             if (!_sceneAssemblies.Contains(assembly))
@@ -851,7 +843,6 @@ public sealed class PrometeApp : IDisposable
         public PrometeApp Build<T>(WindowOptions? opts)
             where T : BackendBase, new()
         {
-            // 描画ループはコマンドキューを前提とするため、バックエンドを問わず登録する
             _services.TryAddSingleton<RenderCommandQueue>();
             var app = new PrometeApp(_services, _pluginTypes, _sceneAssemblies);
             app.RegisterBackend(new T(), opts ?? WindowOptions.Default);
