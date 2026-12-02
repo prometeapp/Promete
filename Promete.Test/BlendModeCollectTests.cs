@@ -113,6 +113,87 @@ public class BlendModeCollectTests
         CreateTexture(1).IsPremultiplied.Should().BeFalse();
     }
 
+    [Fact]
+    public void RenderTextureはクリア色をpremultiplyしてから渡す()
+    {
+        var provider = new NullRenderTextureProvider();
+        var rt = new RenderTexture((4, 4), CreateTexture(1), provider);
+
+        rt.BeginCapture(Color.Transparent);
+        provider.LastClearColor.Should().Be(Color.FromArgb(0, 0, 0, 0));
+
+        rt.BeginCapture(Color.FromArgb(128, 200, 100, 50));
+        provider.LastClearColor.Should().Be(Color.FromArgb(128, 100, 50, 25));
+
+        rt.BeginCapture(Color.Orange);
+        provider.LastClearColor.Should().Be(Color.Orange);
+
+        rt.BeginCapture();
+        provider.LastClearColor.Should().BeNull();
+    }
+
+    [Fact]
+    public void 画面用のキャプチャはクリア色をそのまま渡す()
+    {
+        var provider = new NullRenderTextureProvider();
+        var rt = new RenderTexture((4, 4), CreateTexture(1), provider);
+
+        rt.BeginCaptureWithStraightClearColor(Color.Transparent);
+
+        provider.LastClearColor.Should().Be(Color.Transparent);
+    }
+
+    [Fact]
+    public void PieSpriteのBlendModeがコマンドに渡る()
+    {
+        var pie = new PieSprite(CreateTexture(1)) { BlendMode = BlendMode.Screen };
+
+        CollectAll(pie)
+            .Should()
+            .ContainSingle()
+            .Which.As<DrawPieTextureCommand>()
+            .BlendMode.Should()
+            .Be(BlendMode.Screen);
+    }
+
+    [Fact]
+    public void DeformedSpriteはBlendModeを変えるとコマンドを作り直す()
+    {
+        var sprite = new DeformedSprite(CreateTexture(1), (0, 0), (16, 0), (0, 16), (16, 16));
+        CollectAll(sprite)
+            .Should()
+            .ContainSingle()
+            .Which.As<DrawDeformedTextureCommand>()
+            .BlendMode.Should()
+            .Be(BlendMode.Normal);
+
+        sprite.BlendMode = BlendMode.Subtract;
+
+        CollectAll(sprite)
+            .Should()
+            .ContainSingle()
+            .Which.As<DrawDeformedTextureCommand>()
+            .BlendMode.Should()
+            .Be(BlendMode.Subtract);
+    }
+
+    [Fact]
+    public void Tilemapの既定のタイルはTilemapのBlendModeを使う()
+    {
+        var map = new Tilemap((16, 16), renderingMode: TilemapRenderingMode.RenderAll)
+        {
+            BlendMode = BlendMode.Multiply,
+        };
+        map.SetTile(0, 0, new FixedTextureTile(CreateTexture(1)));
+
+        CollectAll(map)
+            .Should()
+            .ContainSingle()
+            .Which.As<DrawTextureBatchedCommand>()
+            .BlendMode.Should()
+            .Be(BlendMode.Multiply);
+    }
+
     private static Texture2D CreateTexture(int handle) => new(handle, (16, 16), _ => { });
 
     private static List<IRenderCommand> CollectAll(Node node)
@@ -121,6 +202,8 @@ public class BlendModeCollectTests
         var captured = new List<IRenderCommand>();
         queue.RegisterRunner(new CapturingRunner<DrawPrimitiveCommand>(captured));
         queue.RegisterRunner(new CapturingRunner<DrawTextureBatchedCommand>(captured));
+        queue.RegisterRunner(new CapturingRunner<DrawPieTextureCommand>(captured));
+        queue.RegisterRunner(new CapturingRunner<DrawDeformedTextureCommand>(captured));
 
         node.BeforeRender();
         node.Collect(queue, Context);
@@ -134,15 +217,32 @@ public class BlendModeCollectTests
         public override void Execute(T command) => sink.Add(command);
     }
 
+    private sealed class FixedTextureTile(Texture2D texture) : ITile
+    {
+        public Texture2D GetTexture(Tilemap map, VectorInt tileLocation) => texture;
+
+        public void Destroy() { }
+    }
+
     private sealed class NullRenderTextureProvider : IRenderTextureProvider
     {
+        public Color? LastClearColor { get; private set; }
+
         public RenderTexture Create(VectorInt size) => throw new NotSupportedException();
 
-        public IDisposable BeginCapture(RenderTexture renderTexture, Color? clearColor = null) =>
-            throw new NotSupportedException();
+        public IDisposable BeginCapture(RenderTexture renderTexture, Color? clearColor = null)
+        {
+            LastClearColor = clearColor;
+            return new NullScope();
+        }
 
         public void Resize(RenderTexture renderTexture, VectorInt newSize) { }
 
         public void Release(RenderTexture renderTexture) { }
+
+        private sealed class NullScope : IDisposable
+        {
+            public void Dispose() { }
+        }
     }
 }

@@ -31,12 +31,13 @@ public class BlendModeDemo(ConsoleLayer console, Keyboard keyboard) : Scene
     public override void OnStart()
     {
         console.Clear();
-        console.Print("上段: 半透明の図形 / 中段: スプライト / 下段: FrameBuffer 経由のスプライト");
+        console.Print("列ごとに合成モードを変えて、暗い背景 (上) と明るい背景 (下) に重ねる");
+        console.Print("各段: 半透明の図形 / スプライト / FrameBuffer 経由の半透明スプライト");
         console.Print("Press [ESC] to exit");
 
         _texture = App.TextureFactory.Load("assets/ichigo.png");
 
-        // 背景: 左半分は暗い青、右半分は明るいオレンジ。モードの違いが明暗両方で分かるようにする
+        // 背景: 上半分は暗い青、下半分は明るいオレンジ。モードの違いが明暗両方で分かるようにする
         Root.Add(Shape.CreateRect((0, Top), (640, Top + 300), Color.FromArgb(255, 30, 40, 90)));
         Root.Add(
             Shape.CreateRect((0, Top + 150), (640, Top + 300), Color.FromArgb(255, 240, 170, 90))
