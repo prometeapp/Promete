@@ -408,6 +408,7 @@ public class GLMaskedContainerHelper(
         gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ebo);
         gl.DrawElements(PrimitiveType.Triangles, 6, DrawElementsType.UnsignedInt, null);
         gl.BindVertexArray(0);
+        GLBlendState.Restore(gl);
 
         // テクスチャのバインドを解除
         gl.ActiveTexture(TextureUnit.Texture0);

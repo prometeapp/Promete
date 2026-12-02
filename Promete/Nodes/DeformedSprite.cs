@@ -186,7 +186,7 @@ public class DeformedSprite : Node
             _cachedCommand == null
             || ModelMatrix != _cachedModelMatrix
             || !ReferenceEquals(Material, _cachedCommand.Material)
-            || !ReferenceEquals(BlendMode, _cachedCommand.BlendMode)
+            || !BlendMode.Equals(_cachedCommand.BlendMode)
         )
         {
             // 頂点は Location 原点の座標なので、ModelMatrix に含まれるピボット分のずれを戻してから変換する

@@ -56,6 +56,7 @@ public class FrameBuffer : IEnumerable<Node>, IDisposable
 
     /// <summary>
     /// レンダリングされたテクスチャを取得します。
+    /// 色は premultiplied alpha で格納され、<see cref="Texture2D.IsPremultiplied"/> は true です (v2.4~)。
     /// </summary>
     public Texture2D Texture => _renderTexture.Texture;
 
@@ -94,6 +95,9 @@ public class FrameBuffer : IEnumerable<Node>, IDisposable
     /// <summary>
     /// フレームバッファの背景色を取得または設定します。
     /// </summary>
+    /// <remarks>
+    /// 中身は premultiplied alpha で格納されるため、背景色も RGB にアルファを掛けてクリアされます (v2.4~)。
+    /// </remarks>
     public Color BackgroundColor { get; set; } = Color.Transparent;
 
     /// <summary>

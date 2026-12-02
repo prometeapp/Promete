@@ -76,6 +76,7 @@ public readonly struct Texture2D : IDisposable
     /// <remarks>
     /// Promete の標準シェーダーは、この値が true のテクスチャにアルファを掛け直しません。
     /// カスタムシェーダーにはテクスチャの値がそのまま渡されます。
+    /// コンストラクタで作り直すと false になるため、引き継ぐ場合は <c>with { IsPremultiplied = ... }</c> を使ってください。
     /// </remarks>
     public bool IsPremultiplied { get; init; }
 

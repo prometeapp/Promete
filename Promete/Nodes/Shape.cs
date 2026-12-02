@@ -62,7 +62,7 @@ public class Shape : Node
             _cachedCommand == null
             || ModelMatrix != _cachedModelMatrix
             || !ReferenceEquals(Material, _cachedMaterial)
-            || !ReferenceEquals(BlendMode, _cachedCommand.BlendMode)
+            || !BlendMode.Equals(_cachedCommand.BlendMode)
         )
         {
             var worldVertices = new Vector[Vertices.Length];

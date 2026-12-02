@@ -32,7 +32,8 @@ public sealed class ShaderProgram : IDisposable
     /// </summary>
     /// <remarks>
     /// ノードの描画では、この値に合わせて <see cref="BlendMode"/> の係数が調整されます。
-    /// true にすると、<see cref="BlendMode.Multiply"/> や <see cref="BlendMode.Screen"/> も半透明のピクセルで正確に合成されます。
+    /// false のままだと <see cref="BlendMode.Multiply"/> や <see cref="BlendMode.Screen"/> は正しく合成されないため、
+    /// これらを使う場合は true にしてください。
     /// ポストプロセス (<see cref="IScreenBlitter"/>) ではブレンディングを行わないため、この値は使われません。
     /// </remarks>
     public bool PremultipliedOutput { get; private set; }

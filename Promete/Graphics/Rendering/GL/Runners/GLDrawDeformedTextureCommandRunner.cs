@@ -103,6 +103,7 @@ public class GLDrawDeformedTextureCommandRunner(IGameView view)
             null
         );
         gl.BindVertexArray(0);
+        GLBlendState.Restore(gl);
     }
 
     private void EnsureInitialized()

@@ -78,6 +78,24 @@ public sealed class RenderTexture : IDisposable
         _provider.Release(this);
     }
 
+    /// <summary>
+    /// クリアする色を premultiply せずにキャプチャを開始します。
+    /// 画面用のテクスチャで <see cref="PrometeApp.BackgroundColor"/> の見た目を従来どおりに保つために使います。
+    /// </summary>
+    /// <remarks>
+    /// 画面への転送ではアルファが捨てられ、RGB だけが表示されます。背景色をそのまま格納しておけば、
+    /// premultiplied alpha で重ねたノードの結果も v2.4 より前と同じ色になります。
+    /// </remarks>
+    internal IDisposable BeginCaptureWithStraightClearColor(Color? clearColor) =>
+        _provider.BeginCapture(this, clearColor);
+
     private static Color Premultiply(Color c) =>
-        c.A == 255 ? c : Color.FromArgb(c.A, c.R * c.A / 255, c.G * c.A / 255, c.B * c.A / 255);
+        c.A == 255
+            ? c
+            : Color.FromArgb(
+                c.A,
+                ((c.R * c.A) + 127) / 255,
+                ((c.G * c.A) + 127) / 255,
+                ((c.B * c.A) + 127) / 255
+            );
 }

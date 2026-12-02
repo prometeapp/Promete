@@ -14,7 +14,12 @@ namespace Promete.Graphics;
 /// ストレートアルファを出力するカスタムシェーダー (<see cref="ShaderProgram.PremultipliedOutput"/> が false) で描くときは、
 /// <see cref="ToStraightAlpha"/> で変換した係数が使われます。
 /// このとき <see cref="Normal"/>・<see cref="Add"/>・<see cref="Subtract"/> は正確に合成されますが、
-/// <see cref="Multiply"/>・<see cref="Screen"/> は半透明のピクセルで近似になります。
+/// <see cref="Multiply"/>・<see cref="Screen"/> は正しく合成されません。透明なピクセルでも描画先の色が変わるため、
+/// これらを使うシェーダーは premultiplied alpha で出力し、<see cref="ShaderProgram.WithPremultipliedOutput"/> を指定してください。
+/// </para>
+/// <para>
+/// 透明な描画先 (FrameBuffer の透明な背景など) に <see cref="Multiply"/>・<see cref="Subtract"/> で描くと、
+/// 色が黒になります。固定機能のブレンディングでは表現できない制約です。
 /// </para>
 /// </remarks>
 /// <param name="ColorSrcFactor">ソースの RGB に掛ける係数。</param>

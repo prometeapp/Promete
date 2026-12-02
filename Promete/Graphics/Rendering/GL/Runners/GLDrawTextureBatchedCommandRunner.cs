@@ -172,6 +172,7 @@ internal class GLDrawTextureBatchedCommandRunner(IGameView view)
             (uint)count
         );
         gl.BindVertexArray(0);
+        GLBlendState.Restore(gl);
     }
 
     private void EnsureInitialized()

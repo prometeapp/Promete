@@ -8,6 +8,8 @@ namespace Promete.Graphics.Rendering.GL;
 /// </summary>
 internal static class GLBlendState
 {
+    private static readonly BlendMode LegacyBlendMode = BlendMode.Normal.ToStraightAlpha();
+
     /// <summary>
     /// ノードの描画用にブレンディングを有効にし、設定を反映します。
     /// </summary>
@@ -36,6 +38,16 @@ internal static class GLBlendState
             ToGL(mode.AlphaDstFactor)
         );
     }
+
+    /// <summary>
+    /// ブレンディングの設定を、合成モード導入前 (v2.3 まで) に標準ランナーが残していた状態へ戻します。
+    /// </summary>
+    /// <remarks>
+    /// 利用者が登録した独自のランナーが、ブレンディングの設定を前の状態に頼っていても、
+    /// 直前のノードの合成モード (減算など) の影響を受けないようにするためのものです。
+    /// </remarks>
+    /// <param name="gl">GL コンテキスト。</param>
+    public static void Restore(Silk.NET.OpenGL.GL gl) => Apply(gl, LegacyBlendMode);
 
     private static GLEnum ToGL(BlendOperation operation) =>
         operation switch

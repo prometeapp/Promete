@@ -19,7 +19,10 @@ public interface IRenderTextureProvider
     /// 返された <see cref="IDisposable"/> を Dispose するとバインドが解除されます。
     /// </summary>
     /// <param name="renderTexture">キャプチャ先のテクスチャ。</param>
-    /// <param name="clearColor">クリアする色。null の場合はクリアしない。</param>
+    /// <param name="clearColor">
+    /// クリアする色。null の場合はクリアしない。
+    /// <see cref="RenderTexture.BeginCapture"/> 経由では premultiplied alpha に変換済みの色が渡されるため、そのまま使ってください (v2.4~)。
+    /// </param>
     /// <returns></returns>
     public IDisposable BeginCapture(RenderTexture renderTexture, Color? clearColor = null);
 

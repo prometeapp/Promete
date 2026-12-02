@@ -57,6 +57,28 @@ public class GLDrawPieTextureCommandRunner(IGameView view) : CommandRunner<DrawP
     /// <param name="startPercent">描画開始位置のパーセント（0.0 ~ 100.0）。</param>
     /// <param name="percent">描画終了位置のパーセント（0.0 ~ 100.0）。</param>
     /// <param name="material">適用するマテリアル。null の場合はデフォルトシェーダーを使用します。</param>
+    public void Draw(
+        Texture2D texture,
+        Matrix4x4 modelMatrix,
+        Color color,
+        float width,
+        float height,
+        float startPercent,
+        float percent,
+        Material? material = null
+    ) => Draw(texture, modelMatrix, color, width, height, startPercent, percent, material, null);
+
+    /// <summary>
+    /// ブレンディングの方法を指定して、PieSpriteを画面上に描画します (v2.4~)。
+    /// </summary>
+    /// <param name="texture">描画対象のテクスチャ。</param>
+    /// <param name="modelMatrix">モデル行列。</param>
+    /// <param name="color">テクスチャに反映するティントカラー。</param>
+    /// <param name="width">描画幅。</param>
+    /// <param name="height">描画高さ。</param>
+    /// <param name="startPercent">描画開始位置のパーセント（0.0 ~ 100.0）。</param>
+    /// <param name="percent">描画終了位置のパーセント（0.0 ~ 100.0）。</param>
+    /// <param name="material">適用するマテリアル。null の場合はデフォルトシェーダーを使用します。</param>
     /// <param name="blendMode">ブレンディングの方法。null の場合は <see cref="BlendMode.Normal"/> を使用します。</param>
     public unsafe void Draw(
         Texture2D texture,
@@ -66,8 +88,8 @@ public class GLDrawPieTextureCommandRunner(IGameView view) : CommandRunner<DrawP
         float height,
         float startPercent,
         float percent,
-        Material? material = null,
-        BlendMode? blendMode = null
+        Material? material,
+        BlendMode? blendMode
     )
     {
         PrometeApp.Current.ThrowIfNotMainThread();
@@ -161,6 +183,7 @@ public class GLDrawPieTextureCommandRunner(IGameView view) : CommandRunner<DrawP
         gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ebo);
         gl.DrawElements(PrimitiveType.Triangles, 6, DrawElementsType.UnsignedInt, null);
         gl.BindVertexArray(0);
+        GLBlendState.Restore(gl);
     }
 
     private void EnsureInitialized()

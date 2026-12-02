@@ -104,9 +104,14 @@ public abstract class Node
     public Material? Material { get; set; }
 
     /// <summary>
-    /// このノードを描画先に合成するときのブレンディングの方法を取得または設定します (v2.4~)。使用されない場合もあります。
+    /// このノードを描画先に合成するときのブレンディングの方法を取得または設定します (v2.4~)。
     /// 既定値は <see cref="Graphics.BlendMode.Normal"/> です。
     /// </summary>
+    /// <remarks>
+    /// Sprite・NineSliceSprite・PieSprite・DeformedSprite・Text・Shape・Tilemap で使われます。
+    /// Container や MaskedContainer に設定しても使われず、子ノードにも引き継がれません。
+    /// 独自のノードでは、描画コマンドの BlendMode にこの値を渡してください。
+    /// </remarks>
     public BlendMode BlendMode { get; set; } = BlendMode.Normal;
 
     /// <summary>
