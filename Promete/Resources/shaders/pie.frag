@@ -33,8 +33,12 @@ void main()
     if (endNorm < 0.0) endNorm += TWO_PI;
 
     // クリッピング判定
+    // 開始0%・終了100%のように掃引角がちょうど一周だと、正規化後に開始と終了が一致して空になる。
+    // 一周以上の掃引は全周として扱う
     bool inRange = false;
-    if (endNorm >= startNorm) {
+    if (uEndAngle - uStartAngle >= TWO_PI - 0.0001) {
+        inRange = true;
+    } else if (endNorm >= startNorm) {
         // 通常ケース
         inRange = (angle >= startNorm && angle <= endNorm);
     } else {

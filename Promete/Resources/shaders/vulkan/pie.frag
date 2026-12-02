@@ -33,9 +33,12 @@ void main()
     if (endNorm < 0.0) endNorm += TWO_PI;
 
     // クリッピング判定（0度をまたぐケースに対応）
-    bool inRange = endNorm >= startNorm
+    // 開始0%・終了100%のように掃引角がちょうど一周だと、正規化後に開始と終了が一致して空になる。
+    // 一周以上の掃引は全周として扱う
+    bool fullCircle = uAngles.y - uAngles.x >= TWO_PI - 0.0001;
+    bool inRange = fullCircle || (endNorm >= startNorm
         ? (angle >= startNorm && angle <= endNorm)
-        : (angle >= startNorm || angle <= endNorm);
+        : (angle >= startNorm || angle <= endNorm));
 
     if (!inRange) {
         discard;
