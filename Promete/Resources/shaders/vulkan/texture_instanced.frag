@@ -13,7 +13,6 @@ layout(location = 0) out vec4 FragColor;
 
 void main()
 {
-    // テクスチャとティントを premultiplied alpha にそろえてから掛け、premultiplied alpha で出力する
     vec4 c = texture(uTexture0, fUv);
     if (uPremultipliedInput == 0.0) c.rgb *= c.a;
     FragColor = c * vec4(fTintColor.rgb * fTintColor.a, fTintColor.a);

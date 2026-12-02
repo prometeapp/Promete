@@ -183,7 +183,6 @@ internal sealed unsafe class VulkanDrawTextureBatchedCommandRunner
         }
         else
         {
-            // 標準シェーダーは、フラグメントステージでテクスチャの格納形式も参照する
             var stages = ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit;
             var premultipliedInput = items[0].Texture.IsPremultiplied ? 1f : 0f;
             vk.CmdPushConstants(cmdBuffer, layout, stages, 0, 64, &projection);

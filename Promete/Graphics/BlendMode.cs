@@ -5,28 +5,11 @@ namespace Promete.Graphics;
 /// <summary>
 /// ノードを描画先に合成するときの、ブレンディングの方法を表します (v2.4~)。
 /// </summary>
-/// <remarks>
-/// <para>
-/// 係数は、シェーダーが premultiplied alpha (RGB にアルファを掛け済みの色) を出力する前提で指定します。
-/// Promete の標準シェーダーはこの形式で出力します。
-/// </para>
-/// <para>
-/// ストレートアルファを出力するカスタムシェーダー (<see cref="ShaderProgram.PremultipliedOutput"/> が false) で描くときは、
-/// <see cref="ToStraightAlpha"/> で変換した係数が使われます。
-/// このとき <see cref="Normal"/>・<see cref="Add"/>・<see cref="Subtract"/> は正確に合成されますが、
-/// <see cref="Multiply"/>・<see cref="Screen"/> は正しく合成されません。透明なピクセルでも描画先の色が変わるため、
-/// これらを使うシェーダーは premultiplied alpha で出力し、<see cref="ShaderProgram.WithPremultipliedOutput"/> を指定してください。
-/// </para>
-/// <para>
-/// 透明な描画先 (FrameBuffer の透明な背景など) に <see cref="Multiply"/>・<see cref="Subtract"/> で描くと、
-/// 色が黒になります。固定機能のブレンディングでは表現できない制約です。
-/// </para>
-/// </remarks>
-/// <param name="ColorSrcFactor">ソースの RGB に掛ける係数。</param>
-/// <param name="ColorDstFactor">デスティネーションの RGB に掛ける係数。</param>
+/// <param name="ColorSrcFactor">描画元の RGB に掛ける係数。</param>
+/// <param name="ColorDstFactor">描画先の RGB に掛ける係数。</param>
 /// <param name="ColorOperation">RGB の演算。</param>
-/// <param name="AlphaSrcFactor">ソースのアルファに掛ける係数。</param>
-/// <param name="AlphaDstFactor">デスティネーションのアルファに掛ける係数。</param>
+/// <param name="AlphaSrcFactor">描画元のアルファに掛ける係数。</param>
+/// <param name="AlphaDstFactor">描画先のアルファに掛ける係数。</param>
 /// <param name="AlphaOperation">アルファの演算。</param>
 public sealed record BlendMode(
     BlendFactor ColorSrcFactor,
@@ -107,18 +90,12 @@ public sealed record BlendMode(
     /// <summary>
     /// ストレートアルファを出力するシェーダー向けに変換したブレンディングの方法を取得します。
     /// </summary>
-    /// <remarks>
-    /// ソースの RGB の係数が <see cref="BlendFactor.One"/> なら <see cref="BlendFactor.SrcAlpha"/> に置き換えます。
-    /// premultiplied alpha では RGB にアルファが掛け済みなので、その乗算をブレンディング側で補う形です。
-    /// それ以外の係数は変換しません。
-    /// </remarks>
     /// <returns>変換後のブレンディングの方法。変換が不要な場合は自身。</returns>
     public BlendMode ToStraightAlpha()
     {
         if (ColorSrcFactor != BlendFactor.One)
             return this;
 
-        // 描画のたびに呼ばれるため、変換結果を使い回して割り当てを避ける
         lock (StraightCache)
         {
             if (!StraightCache.TryGetValue(this, out var straight))

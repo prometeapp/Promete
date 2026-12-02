@@ -31,10 +31,6 @@ public sealed class RenderTexture : IDisposable
     /// レンダリング結果のテクスチャを取得します。
     /// 設定は、<see cref="IRenderTextureProvider.Resize"/> でテクスチャを作り直したバックエンドが行います。
     /// </summary>
-    /// <remarks>
-    /// 透明でクリアした描画先にノードを合成すると、色は premultiplied alpha で格納されます。
-    /// そのため、設定されたテクスチャは常に <see cref="Texture2D.IsPremultiplied"/> が true になります (v2.4~)。
-    /// </remarks>
     public Texture2D Texture
     {
         get => _texture;
@@ -51,10 +47,6 @@ public sealed class RenderTexture : IDisposable
     /// </summary>
     /// <param name="clearColor">クリアする色。null の場合はクリアしない。</param>
     /// <returns>Dispose() でキャプチャを終了するスコープ。</returns>
-    /// <remarks>
-    /// 中身は premultiplied alpha で格納されるため、クリアする色も RGB にアルファを掛けてから渡します (v2.4~)。
-    /// <see cref="Color.Transparent"/> (白・アルファ 0) は、黒・アルファ 0 としてクリアされます。
-    /// </remarks>
     public IDisposable BeginCapture(Color? clearColor = null) =>
         _provider.BeginCapture(this, clearColor is { } c ? Premultiply(c) : null);
 
@@ -80,12 +72,7 @@ public sealed class RenderTexture : IDisposable
 
     /// <summary>
     /// クリアする色を premultiply せずにキャプチャを開始します。
-    /// 画面用のテクスチャで <see cref="PrometeApp.BackgroundColor"/> の見た目を従来どおりに保つために使います。
     /// </summary>
-    /// <remarks>
-    /// 画面への転送ではアルファが捨てられ、RGB だけが表示されます。背景色をそのまま格納しておけば、
-    /// premultiplied alpha で重ねたノードの結果も v2.4 より前と同じ色になります。
-    /// </remarks>
     internal IDisposable BeginCaptureWithStraightClearColor(Color? clearColor) =>
         _provider.BeginCapture(this, clearColor);
 

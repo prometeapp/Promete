@@ -1,7 +1,7 @@
 namespace Promete.Graphics;
 
 /// <summary>
-/// ブレンディングで、描画する色 (ソース) と描画先の色 (デスティネーション) に掛ける係数を表します。
+/// ブレンディングで、描画元の色・描画先の色に掛ける係数を表します。
 /// </summary>
 public enum BlendFactor
 {
@@ -11,27 +11,27 @@ public enum BlendFactor
     /// <summary>1。</summary>
     One = 1,
 
-    /// <summary>ソースの色。</summary>
+    /// <summary>描画元の色。</summary>
     SrcColor = 2,
 
-    /// <summary>1 - ソースの色。</summary>
+    /// <summary>1 - 描画元の色。</summary>
     OneMinusSrcColor = 3,
 
-    /// <summary>デスティネーションの色。</summary>
+    /// <summary>描画先の色。</summary>
     DstColor = 4,
 
-    /// <summary>1 - デスティネーションの色。</summary>
+    /// <summary>1 - 描画先の色。</summary>
     OneMinusDstColor = 5,
 
-    /// <summary>ソースのアルファ。</summary>
+    /// <summary>描画元のアルファ。</summary>
     SrcAlpha = 6,
 
-    /// <summary>1 - ソースのアルファ。</summary>
+    /// <summary>1 - 描画元のアルファ。</summary>
     OneMinusSrcAlpha = 7,
 
-    /// <summary>デスティネーションのアルファ。</summary>
+    /// <summary>描画先のアルファ。</summary>
     DstAlpha = 8,
 
-    /// <summary>1 - デスティネーションのアルファ。</summary>
+    /// <summary>1 - 描画先のアルファ。</summary>
     OneMinusDstAlpha = 9,
 }

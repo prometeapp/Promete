@@ -15,7 +15,7 @@ internal static class GLBlendState
     /// </summary>
     /// <param name="gl">GL コンテキスト。</param>
     /// <param name="mode">ブレンディングの方法。null の場合は <see cref="BlendMode.Normal"/>。</param>
-    /// <param name="material">描画に使うマテリアル。null の場合は標準シェーダー (premultiplied alpha を出力) とみなします。</param>
+    /// <param name="material">描画に使うマテリアル。null の場合は標準シェーダー。</param>
     public static void Apply(Silk.NET.OpenGL.GL gl, BlendMode? mode, Material? material)
     {
         var premultiplied = material?.Shader.PremultipliedOutput ?? true;
@@ -40,12 +40,8 @@ internal static class GLBlendState
     }
 
     /// <summary>
-    /// ブレンディングの設定を、合成モード導入前 (v2.3 まで) に標準ランナーが残していた状態へ戻します。
+    /// ブレンディングの設定を既定の状態に戻します。
     /// </summary>
-    /// <remarks>
-    /// 利用者が登録した独自のランナーが、ブレンディングの設定を前の状態に頼っていても、
-    /// 直前のノードの合成モード (減算など) の影響を受けないようにするためのものです。
-    /// </remarks>
     /// <param name="gl">GL コンテキスト。</param>
     public static void Restore(Silk.NET.OpenGL.GL gl) => Apply(gl, LegacyBlendMode);
 

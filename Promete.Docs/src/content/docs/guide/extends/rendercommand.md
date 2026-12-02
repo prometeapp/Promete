@@ -50,7 +50,7 @@ public class MyNode : Node
 
 :::note[合成モードの受け渡し `v2.4~`]
 `Node.BlendMode` は、描画コマンドの `BlendMode` に渡したときだけ反映されます。
-カスタムノードで渡し忘れると、利用者が合成モードを設定しても黙って無視されるので、`Material` と同じように渡してください。
+カスタムノードで渡し忘れると、利用者が合成モードを設定しても反映されないので、`Material` と同じように渡してください。
 :::
 
 ## コマンドの種類
@@ -208,7 +208,7 @@ app.GetPlugin<RenderCommandQueue>().RegisterRunner(new MyCommandRunner());
 
 ### 合成モードに対応する `v2.4~`
 
-標準のコマンド (`DrawTextureCommand` など) を描くランナーを自作する場合や、[カスタムバックエンド](/guide/extends/backend) を作る場合は、次の約束に従うと標準のランナーと同じ結果になります。
+標準のコマンド (`DrawTextureCommand` など) を描くランナーを自作する場合や、[カスタムバックエンド](/guide/extends/backend) を作る場合は、次のガイドラインに従うと標準のランナーと同じ結果になります。
 
 - 標準のシェーダーは、色を **premultiplied alpha**（RGB にアルファを掛け済みの色）で出力する
 - 実際に使うブレンディングは、`(command.BlendMode ?? BlendMode.Normal).Resolve(material?.Shader.PremultipliedOutput ?? true)` で決める。マテリアルがなければ標準シェーダーなので `true` になる

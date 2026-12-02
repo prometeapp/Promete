@@ -16,8 +16,7 @@ void main()
     // マスクのRGB値の平均（濃淡）を計算
     float gray = (mask.r + mask.g + mask.b) / 3.0;
 
-    // コンテンツとティントを premultiplied alpha にそろえて掛け、濃淡でアルファを調整する。
-    // premultiplied alpha なので、RGB にも同じ濃淡を掛ける
+    // 濃淡でコンテンツのアルファを調整
     if (!uPremultipliedInput) content.rgb *= content.a;
     FragColor = content * vec4(uTintColor.rgb * uTintColor.a, uTintColor.a) * gray;
 }

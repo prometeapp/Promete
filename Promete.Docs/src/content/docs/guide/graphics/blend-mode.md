@@ -23,7 +23,6 @@ Root.Add(new Sprite(shadowTexture).Location(100, 120).BlendMode(BlendMode.Multip
 ```
 
 既定値は `BlendMode.Normal` です。何も設定しなければ、ノードはこれまでどおりの見た目で描画されます。
-（[フレームバッファ](/guide/graphics/framebuffer) の中身を表示したときの半透明部分だけは、v2.4 で正しい濃さに直りました。）
 
 ## 用意されている合成モード
 
@@ -40,10 +39,9 @@ Root.Add(new Sprite(shadowTexture).Location(100, 120).BlendMode(BlendMode.Multip
 `MaskedContainer` 自身に設定した合成モードも使われず、常に `Normal` で合成されます。
 
 :::note[FrameBuffer や MaskedContainer の中で使うとき]
-`FrameBuffer` や、アルファマスクを使う `MaskedContainer` の子ノードは、画面ではなく、いったん透明なテクスチャに描かれます。
-そのため合成の相手は背後のシーンではなく、そのテクスチャの中身になります。
+`FrameBuffer` や、アルファマスクを使う `MaskedContainer` の子ノードは、画面ではなく、いったん透明なテクスチャに描かれます。そのため、この中で描画モードを指定した場合、背後のシーンではなく、そのフレームバッファや `MaskedContainer` の中にある描画情報が合成に使用されます。
 
-特に、透明な部分に `Multiply` や `Subtract` で描くと、色が黒になり、黒いシルエットが残ります。
+特に、透明な部分に `Multiply` や `Subtract` で描くと、意図せず黒色が混ざって描画されます。
 これらのモードは、描画先に不透明な色がある場所で使ってください。
 :::
 

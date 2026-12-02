@@ -148,7 +148,6 @@ internal sealed unsafe class VulkanDrawPieTextureCommandRunner(
             push
         );
 
-        // 標準シェーダーには、テクスチャの格納形式を末尾に追加で渡す
         if (!useCustom)
         {
             var premultipliedInput = texture.IsPremultiplied ? 1f : 0f;

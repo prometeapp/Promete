@@ -30,12 +30,6 @@ public sealed class ShaderProgram : IDisposable
     /// このシェーダーが premultiplied alpha (RGB にアルファを掛け済みの色) を出力するかどうかを取得します (v2.4~)。
     /// 既定値は false (ストレートアルファ) です。
     /// </summary>
-    /// <remarks>
-    /// ノードの描画では、この値に合わせて <see cref="BlendMode"/> の係数が調整されます。
-    /// false のままだと <see cref="BlendMode.Multiply"/> や <see cref="BlendMode.Screen"/> は正しく合成されないため、
-    /// これらを使う場合は true にしてください。
-    /// ポストプロセス (<see cref="IScreenBlitter"/>) ではブレンディングを行わないため、この値は使われません。
-    /// </remarks>
     public bool PremultipliedOutput { get; private set; }
 
     /// <summary>新しい <see cref="ShaderProgram"/> ビルダーを生成します。</summary>

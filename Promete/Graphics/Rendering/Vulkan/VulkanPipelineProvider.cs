@@ -213,9 +213,6 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
         return layout;
     }
 
-    // 以下の blend 引数は、シェーダーの出力形式に合わせて解決済み (BlendMode.Resolve) のものを渡す。
-    // null の場合は BlendMode.Normal。
-
     /// <summary>インスタンシングテクスチャ描画用のパイプラインを取得します。</summary>
     public Pipeline GetTexturePipeline(
         PassClass pass,
@@ -555,7 +552,6 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
         BlendMode? blendMode
     )
     {
-        // ブレンディングを行わない種別には null が渡され、キーは Normal にそろう
         var blend = blendMode ?? BlendMode.Normal;
         var key = (kind, pass, topology, stencil, blend);
         if (_cache.TryGetValue(key, out var cached))
@@ -943,7 +939,6 @@ internal sealed unsafe class VulkanPipelineProvider : IDisposable
             RasterizationSamples = SampleCountFlags.Count1Bit,
         };
 
-        // ブレンディングしない場合 (blend が null) も、係数は Normal の値で埋めておく。
         // ステンシル書き込みモードではカラーバッファへ書き込まない
         var blendValue = blend ?? BlendMode.Normal;
         var blendAttachment = new PipelineColorBlendAttachmentState
