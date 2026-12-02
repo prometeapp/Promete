@@ -21,6 +21,7 @@ public class GLDrawDeformedTextureCommandRunner(IGameView view)
     private int _uProjection;
     private int _uTexture0;
     private int _uTintColor;
+    private int _uPremultipliedInput;
     private uint _vbo;
     private uint _vao;
     private uint _ebo;
@@ -49,13 +50,7 @@ public class GLDrawDeformedTextureCommandRunner(IGameView view)
             100f
         );
 
-        gl.Enable(GLEnum.Blend);
-        gl.BlendFuncSeparate(
-            BlendingFactor.SrcAlpha,
-            BlendingFactor.OneMinusSrcAlpha, // RGB
-            BlendingFactor.One,
-            BlendingFactor.OneMinusSrcAlpha // Alpha
-        );
+        GLBlendState.Apply(gl, command.BlendMode, material);
 
         // シェーダー選択: カスタムマテリアルがある場合はそのプログラムを使用
         var program = material is { } mat ? (uint)mat.Shader.Handle : _shader;
@@ -88,6 +83,7 @@ public class GLDrawDeformedTextureCommandRunner(IGameView view)
             gl.UniformMatrix4(_uProjection, 1, false, (float*)&projectionMatrix);
             gl.Uniform1(_uTexture0, 0);
             gl.Uniform4(_uTintColor, tint);
+            gl.Uniform1(_uPremultipliedInput, command.Texture.IsPremultiplied ? 1 : 0);
         }
 
         // 頂点は毎回変わりうるので、描画のたびに書き込む
@@ -107,6 +103,7 @@ public class GLDrawDeformedTextureCommandRunner(IGameView view)
             null
         );
         gl.BindVertexArray(0);
+        GLBlendState.Restore(gl);
     }
 
     private void EnsureInitialized()
@@ -177,5 +174,6 @@ public class GLDrawDeformedTextureCommandRunner(IGameView view)
         _uProjection = gl.GetUniformLocation(_shader, "uProjection");
         _uTexture0 = gl.GetUniformLocation(_shader, "uTexture0");
         _uTintColor = gl.GetUniformLocation(_shader, "uTintColor");
+        _uPremultipliedInput = gl.GetUniformLocation(_shader, "uPremultipliedInput");
     }
 }

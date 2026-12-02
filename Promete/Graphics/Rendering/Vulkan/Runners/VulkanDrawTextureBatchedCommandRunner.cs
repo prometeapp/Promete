@@ -52,7 +52,7 @@ internal sealed unsafe class VulkanDrawTextureBatchedCommandRunner
 
     public override void Execute(DrawTextureBatchedCommand command)
     {
-        DrawInstanced(command.Items, command.Material);
+        DrawInstanced(command.Items, command.Material, command.BlendMode);
     }
 
     public void Dispose()
@@ -67,7 +67,11 @@ internal sealed unsafe class VulkanDrawTextureBatchedCommandRunner
         vk.FreeMemory(_ctx.Device, _quadEboMemory, null);
     }
 
-    private void DrawInstanced(List<DrawTextureCommand> items, Material? material)
+    private void DrawInstanced(
+        List<DrawTextureCommand> items,
+        Material? material,
+        BlendMode blendMode
+    )
     {
         if (items.Count == 0 || !_ctx.IsFrameActive)
             return;
@@ -142,13 +146,19 @@ internal sealed unsafe class VulkanDrawTextureBatchedCommandRunner
         var stencil = _ctx.StencilMaskActive
             ? VulkanPipelineProvider.StencilMode.TestEqual
             : VulkanPipelineProvider.StencilMode.None;
+        var blend = blendMode.Resolve(!useCustom || material!.Shader.PremultipliedOutput);
         var pipeline = useCustom
             ? _pipelines.GetCustomSpritePipeline(
                 material!.Shader.Handle,
                 VulkanPipelineProvider.PassClass.Offscreen,
-                stencil
+                stencil,
+                blend
             )
-            : _pipelines.GetTexturePipeline(VulkanPipelineProvider.PassClass.Offscreen, stencil);
+            : _pipelines.GetTexturePipeline(
+                VulkanPipelineProvider.PassClass.Offscreen,
+                stencil,
+                blend
+            );
         var layout = useCustom
             ? _pipelines.GetCustomLayout(
                 material!.Shader.Handle,
@@ -167,7 +177,17 @@ internal sealed unsafe class VulkanDrawTextureBatchedCommandRunner
             -1f,
             1f
         );
-        vk.CmdPushConstants(cmdBuffer, layout, ShaderStageFlags.VertexBit, 0, 64, &projection);
+        if (useCustom)
+        {
+            vk.CmdPushConstants(cmdBuffer, layout, ShaderStageFlags.VertexBit, 0, 64, &projection);
+        }
+        else
+        {
+            var stages = ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit;
+            var premultipliedInput = items[0].Texture.IsPremultiplied ? 1f : 0f;
+            vk.CmdPushConstants(cmdBuffer, layout, stages, 0, 64, &projection);
+            vk.CmdPushConstants(cmdBuffer, layout, stages, 64, 4, &premultipliedInput);
+        }
 
         var descriptorSet = _resources.GetDescriptorSet(textureId);
         vk.CmdBindDescriptorSets(

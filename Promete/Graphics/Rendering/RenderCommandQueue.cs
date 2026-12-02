@@ -46,7 +46,7 @@ public class RenderCommandQueue
 
     /// <summary>
     /// <see cref="DrawTextureCommand"/> をキューに追加します。ボックス化なしでバッチに集約されます。
-    /// 同一テクスチャかつ同一マテリアルの連続するコマンドは1つのバッチにまとめられます。
+    /// 同一テクスチャ・同一マテリアル・同一ブレンディングの連続するコマンドは1つのバッチにまとめられます。
     /// </summary>
     public void Enqueue(DrawTextureCommand texCmd)
     {
@@ -55,6 +55,7 @@ public class RenderCommandQueue
             && _commands[^1] is DrawTextureBatchedCommand batch
             && batch.Texture.Handle == texCmd.Texture.Handle
             && MaterialEquals(batch.Material, texCmd.Material)
+            && batch.BlendMode.Equals(texCmd.BlendMode ?? BlendMode.Normal)
         )
         {
             batch.Add(texCmd);

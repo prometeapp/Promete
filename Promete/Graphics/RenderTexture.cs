@@ -11,6 +11,7 @@ public sealed class RenderTexture : IDisposable
 {
     private readonly IRenderTextureProvider _provider;
     private bool _disposed;
+    private Texture2D _texture;
 
     /// <summary>
     /// <see cref="RenderTexture"/> を生成します。
@@ -30,7 +31,11 @@ public sealed class RenderTexture : IDisposable
     /// レンダリング結果のテクスチャを取得します。
     /// 設定は、<see cref="IRenderTextureProvider.Resize"/> でテクスチャを作り直したバックエンドが行います。
     /// </summary>
-    public Texture2D Texture { get; set; }
+    public Texture2D Texture
+    {
+        get => _texture;
+        set => _texture = value with { IsPremultiplied = true };
+    }
 
     /// <summary>
     /// このテクスチャのサイズを取得します。
@@ -43,7 +48,7 @@ public sealed class RenderTexture : IDisposable
     /// <param name="clearColor">クリアする色。null の場合はクリアしない。</param>
     /// <returns>Dispose() でキャプチャを終了するスコープ。</returns>
     public IDisposable BeginCapture(Color? clearColor = null) =>
-        _provider.BeginCapture(this, clearColor);
+        _provider.BeginCapture(this, clearColor is { } c ? Premultiply(c) : null);
 
     /// <summary>
     /// サイズを変更します。
@@ -64,4 +69,20 @@ public sealed class RenderTexture : IDisposable
         _disposed = true;
         _provider.Release(this);
     }
+
+    /// <summary>
+    /// クリアする色を premultiply せずにキャプチャを開始します。
+    /// </summary>
+    internal IDisposable BeginCaptureWithStraightClearColor(Color? clearColor) =>
+        _provider.BeginCapture(this, clearColor);
+
+    private static Color Premultiply(Color c) =>
+        c.A == 255
+            ? c
+            : Color.FromArgb(
+                c.A,
+                ((c.R * c.A) + 127) / 255,
+                ((c.G * c.A) + 127) / 255,
+                ((c.B * c.A) + 127) / 255
+            );
 }

@@ -218,7 +218,7 @@ public override void Collect(RenderCommandQueue queue, RenderContext ctx)
 queue.RegisterRunner<DrawTextureBatchedCommand>(new GLDrawTextureBatchedCommandRunner(view));
 ```
 
-`DrawTextureCommand` は同一テクスチャハンドル・同一マテリアルの連続するコマンドが自動的に `DrawTextureBatchedCommand` にバッチ化され、インスタンシング描画されます。標準ランナーはバックエンド (例: `BuildWithOpenGLDesktop()`) によって自動的に登録されます。
+`DrawTextureCommand` は同一テクスチャハンドル・同一マテリアル・同一合成モード (`BlendMode`) の連続するコマンドが自動的に `DrawTextureBatchedCommand` にバッチ化され、インスタンシング描画されます。標準ランナーはバックエンド (例: `BuildWithOpenGLDesktop()`) によって自動的に登録されます。
 
 ## 重要な実装パターン
 
@@ -368,6 +368,7 @@ NativeAOT ではシーン型ごと削除されて一覧が空になります。
 - こちらからの指示や質問などには日本語で返すこと
 - コードコメントは主に日本語
 - パブリックAPIドキュメントは XML コメントを使用
+- **実装を解説するコメントは書かない**。「なぜこう実装したか」「内部でどう処理しているか」を説明するコメントや `<remarks>` は、実装を変えるたびに差分になるため不要。XML コメントは、そのシンボルが何であるかを短く書くだけにする。利用者向けの注意や制約は、コメントではなく `Promete.Docs` のガイドに書く
 
 ## 重要なファイル
 

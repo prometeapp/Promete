@@ -70,6 +70,12 @@ public readonly struct Texture2D : IDisposable
     public bool IsSubTexture => UvStart != new Vector(0, 0) || UvEnd != new Vector(1, 1);
 
     /// <summary>
+    /// このテクスチャの色が premultiplied alpha (RGB にアルファを掛け済み) で格納されているかどうかを取得します (v2.4~)。
+    /// <see cref="RenderTexture"/> のテクスチャが該当します。
+    /// </summary>
+    public bool IsPremultiplied { get; init; }
+
+    /// <summary>
     /// この <see cref="Texture2D" /> を破棄します。
     /// </summary>
     public void Dispose()

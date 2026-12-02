@@ -30,7 +30,8 @@ public class GLDrawPrimitiveCommandRunner(IGameView view) : CommandRunner<DrawPr
             command.Color,
             command.LineWidth,
             command.LineColor,
-            command.Material
+            command.Material,
+            command.BlendMode
         );
     }
 
@@ -43,13 +44,33 @@ public class GLDrawPrimitiveCommandRunner(IGameView view) : CommandRunner<DrawPr
     /// <param name="lineWidth">線の幅。GPUによってはサポートされません。</param>
     /// <param name="lineColor">線の色。</param>
     /// <param name="material">適用するマテリアル。null の場合はデフォルトシェーダーを使用します。</param>
-    public unsafe void Draw(
+    public void Draw(
         Span<Vector> worldVertices,
         ShapeType type,
         Color color,
         int lineWidth = 0,
         Color? lineColor = null,
         Material? material = null
+    ) => Draw(worldVertices, type, color, lineWidth, lineColor, material, null);
+
+    /// <summary>
+    /// ブレンディングの方法を指定して、図形の描画を行います (v2.4~)。
+    /// </summary>
+    /// <param name="worldVertices">頂点（ワールド座標）</param>
+    /// <param name="type">図形のタイプ</param>
+    /// <param name="color">図形の塗りつぶし色</param>
+    /// <param name="lineWidth">線の幅。GPUによってはサポートされません。</param>
+    /// <param name="lineColor">線の色。</param>
+    /// <param name="material">適用するマテリアル。null の場合はデフォルトシェーダーを使用します。</param>
+    /// <param name="blendMode">ブレンディングの方法。null の場合は <see cref="BlendMode.Normal"/> を使用します。</param>
+    public unsafe void Draw(
+        Span<Vector> worldVertices,
+        ShapeType type,
+        Color color,
+        int lineWidth,
+        Color? lineColor,
+        Material? material,
+        BlendMode? blendMode
     )
     {
         PrometeApp.Current.ThrowIfNotMainThread();
@@ -75,17 +96,12 @@ public class GLDrawPrimitiveCommandRunner(IGameView view) : CommandRunner<DrawPr
         var program = material is { } mat ? (uint)mat.Shader.Handle : _shader;
 
         // 描画開始
-        gl.Enable(GLEnum.Blend);
-        gl.BlendFuncSeparate(
-            BlendingFactor.SrcAlpha,
-            BlendingFactor.OneMinusSrcAlpha, // RGB
-            BlendingFactor.One,
-            BlendingFactor.OneMinusSrcAlpha // Alpha
-        );
+        GLBlendState.Apply(gl, blendMode, material);
 
         DrawFill(vertices, type, color, lineWidth, program, material);
         DrawStroke(vertices, lineWidth, lineColor, program, material);
 
+        GLBlendState.Restore(gl);
         gl.Disable(EnableCap.Blend);
     }
 

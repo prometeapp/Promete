@@ -25,7 +25,8 @@ internal sealed unsafe class VulkanDrawPrimitiveCommandRunner(
             command.Color,
             command.LineWidth,
             command.LineColor,
-            command.Material
+            command.Material,
+            command.BlendMode
         );
     }
 
@@ -35,7 +36,8 @@ internal sealed unsafe class VulkanDrawPrimitiveCommandRunner(
         Color color,
         int lineWidth,
         Color? lineColor,
-        Material? material
+        Material? material,
+        BlendMode? blendMode
     )
     {
         PrometeApp.Current.ThrowIfNotMainThread();
@@ -55,8 +57,9 @@ internal sealed unsafe class VulkanDrawPrimitiveCommandRunner(
             vertices[(i * 2) + 1] = -y;
         }
 
-        DrawFill(vertices, type, color, lineWidth, material);
-        DrawStroke(vertices, lineWidth, lineColor, material);
+        var blend = blendMode ?? BlendMode.Normal;
+        DrawFill(vertices, type, color, lineWidth, material, blend);
+        DrawStroke(vertices, lineWidth, lineColor, material, blend);
     }
 
     private void DrawFill(
@@ -64,7 +67,8 @@ internal sealed unsafe class VulkanDrawPrimitiveCommandRunner(
         ShapeType type,
         Color color,
         int lineWidth,
-        Material? material
+        Material? material,
+        BlendMode blendMode
     )
     {
         // 透明度が0の場合は、塗りつぶし領域の描画をスキップする
@@ -78,7 +82,7 @@ internal sealed unsafe class VulkanDrawPrimitiveCommandRunner(
         var vertexCount = (uint)(vertices.Length / 2);
 
         var (buffer, offset) = ctx.CurrentArena.Push<float>(vertices);
-        BindPipeline(cmd, ToVulkanTopology(type), color, material);
+        BindPipeline(cmd, ToVulkanTopology(type), color, material, blendMode);
 
         vk.CmdBindVertexBuffers(cmd, 0, 1, in buffer, in offset);
 
@@ -99,7 +103,8 @@ internal sealed unsafe class VulkanDrawPrimitiveCommandRunner(
         Span<float> vertices,
         int lineWidth,
         Color? lineColor,
-        Material? material
+        Material? material,
+        BlendMode blendMode
     )
     {
         if (lineWidth <= 0 || lineColor is not { } lc)
@@ -115,7 +120,7 @@ internal sealed unsafe class VulkanDrawPrimitiveCommandRunner(
         looped[^1] = vertices[1];
 
         var (buffer, offset) = ctx.CurrentArena.Push<float>(looped);
-        BindPipeline(cmd, PrimitiveTopology.LineStrip, lc, material);
+        BindPipeline(cmd, PrimitiveTopology.LineStrip, lc, material, blendMode);
 
         vk.CmdBindVertexBuffers(cmd, 0, 1, in buffer, in offset);
         vk.CmdDraw(cmd, (uint)(looped.Length / 2), 1, 0, 0);
@@ -128,24 +133,28 @@ internal sealed unsafe class VulkanDrawPrimitiveCommandRunner(
         CommandBuffer cmd,
         PrimitiveTopology topology,
         Color color,
-        Material? material
+        Material? material,
+        BlendMode blendMode
     )
     {
         var vk = ctx.Vk;
         var stencil = CurrentStencilMode();
         var useCustom = material is not null && shaders.Contains(material.Shader.Handle);
+        var blend = blendMode.Resolve(!useCustom || material!.Shader.PremultipliedOutput);
 
         var pipeline = useCustom
             ? pipelines.GetCustomPrimitivePipeline(
                 material!.Shader.Handle,
                 VulkanPipelineProvider.PassClass.Offscreen,
                 topology,
-                stencil
+                stencil,
+                blend
             )
             : pipelines.GetPrimitivePipeline(
                 VulkanPipelineProvider.PassClass.Offscreen,
                 topology,
-                stencil
+                stencil,
+                blend
             );
         var layout = useCustom
             ? pipelines.GetCustomLayout(

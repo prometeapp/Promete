@@ -61,6 +61,7 @@ public class Sprite(Texture2D? texture = null, Color? tintColor = default) : Nod
                 Width = Size.X,
                 Height = Size.Y,
                 Material = Material,
+                BlendMode = BlendMode,
             }
         );
     }

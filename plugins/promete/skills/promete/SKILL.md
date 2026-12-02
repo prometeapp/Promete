@@ -102,6 +102,7 @@ Root.Add(sprite);
 - [StackContainer](references/graphics/stack-container.md): 子ノードを縦または横に自動で積み重ねるStackContainerの使用方法について解説します。
 - [フレームバッファ](references/graphics/framebuffer.md): ノードをテクスチャにレンダリングするFrameBufferの使用方法について解説します。
 - [MaskedContainer](references/graphics/masked-container.md): マスク画像を使用して子要素を切り抜いて描画するMaskedContainerノードの使用方法について解説します。
+- [合成モード](references/graphics/blend-mode.md): BlendModeを使って、ノードを描画先に重ねるときの合成方法（加算・乗算など）を切り替える方法を解説します。
 - [シェーダーとマテリアル](references/graphics/shader.md): ShaderProgramとMaterialを使ってノードにカスタムシェーダーを適用する方法を解説します。
 - [ポストプロセス](references/graphics/postprocess.md): App.PostProcessMaterialsを使って画面全体にシェーダーエフェクトを適用する方法を解説します。
 

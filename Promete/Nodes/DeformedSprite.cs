@@ -186,6 +186,7 @@ public class DeformedSprite : Node
             _cachedCommand == null
             || ModelMatrix != _cachedModelMatrix
             || !ReferenceEquals(Material, _cachedCommand.Material)
+            || !BlendMode.Equals(_cachedCommand.BlendMode)
         )
         {
             // 頂点は Location 原点の座標なので、ModelMatrix に含まれるピボット分のずれを戻してから変換する
@@ -201,6 +202,7 @@ public class DeformedSprite : Node
                 BottomRight = ToWorld(_bottomRight, offset, matrix),
                 TintColor = TintColor,
                 Material = Material,
+                BlendMode = BlendMode,
             };
             _cachedModelMatrix = matrix;
         }

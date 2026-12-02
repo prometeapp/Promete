@@ -611,7 +611,9 @@ public sealed class PrometeApp : IDisposable
             ActualHeight = View.ActualHeight,
         };
 
-        using (_screenBlitter.ScreenRenderTexture.BeginCapture(BackgroundColor))
+        using (
+            _screenBlitter.ScreenRenderTexture.BeginCaptureWithStraightClearColor(BackgroundColor)
+        )
         {
             queue.Clear();
             PreRender?.Invoke();

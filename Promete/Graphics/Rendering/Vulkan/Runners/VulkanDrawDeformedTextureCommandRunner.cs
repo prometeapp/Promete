@@ -69,13 +69,21 @@ internal sealed unsafe class VulkanDrawDeformedTextureCommandRunner(
         var stencil = ctx.StencilMaskActive
             ? VulkanPipelineProvider.StencilMode.TestEqual
             : VulkanPipelineProvider.StencilMode.None;
+        var blend = (command.BlendMode ?? BlendMode.Normal).Resolve(
+            !useCustom || material!.Shader.PremultipliedOutput
+        );
         var pipeline = useCustom
             ? pipelines.GetCustomDeformedPipeline(
                 material!.Shader.Handle,
                 VulkanPipelineProvider.PassClass.Offscreen,
-                stencil
+                stencil,
+                blend
             )
-            : pipelines.GetDeformedPipeline(VulkanPipelineProvider.PassClass.Offscreen, stencil);
+            : pipelines.GetDeformedPipeline(
+                VulkanPipelineProvider.PassClass.Offscreen,
+                stencil,
+                blend
+            );
         var layout = useCustom
             ? pipelines.GetCustomLayout(
                 material!.Shader.Handle,
@@ -91,6 +99,19 @@ internal sealed unsafe class VulkanDrawDeformedTextureCommandRunner(
             PushConstantFloats * sizeof(float),
             push
         );
+
+        if (!useCustom)
+        {
+            var premultipliedInput = texture.IsPremultiplied ? 1f : 0f;
+            vk.CmdPushConstants(
+                cmd,
+                layout,
+                ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit,
+                PushConstantFloats * sizeof(float),
+                sizeof(float),
+                &premultipliedInput
+            );
+        }
 
         var descriptorSet = resources.GetDescriptorSet(texture.Handle);
         vk.CmdBindDescriptorSets(

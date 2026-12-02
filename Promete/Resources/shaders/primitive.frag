@@ -5,5 +5,5 @@ out vec4 FragColor;
 
 void main()
 {
-    FragColor = uTintColor;
+    FragColor = vec4(uTintColor.rgb * uTintColor.a, uTintColor.a);
 }

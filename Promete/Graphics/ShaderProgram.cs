@@ -26,6 +26,12 @@ public sealed class ShaderProgram : IDisposable
     /// <summary>コンパイル済みシェーダープログラムのバックエンドハンドルを取得します。</summary>
     public int Handle { get; private set; }
 
+    /// <summary>
+    /// このシェーダーが premultiplied alpha (RGB にアルファを掛け済みの色) を出力するかどうかを取得します (v2.4~)。
+    /// 既定値は false (ストレートアルファ) です。
+    /// </summary>
+    public bool PremultipliedOutput { get; private set; }
+
     /// <summary>新しい <see cref="ShaderProgram"/> ビルダーを生成します。</summary>
     /// <returns></returns>
     public static ShaderProgram Create() => new();
@@ -43,6 +49,17 @@ public sealed class ShaderProgram : IDisposable
     public ShaderProgram Fragment(string source)
     {
         FragmentShaderSource = source;
+        return this;
+    }
+
+    /// <summary>
+    /// このシェーダーが premultiplied alpha を出力するかどうかを設定します (v2.4~)。
+    /// </summary>
+    /// <param name="value">premultiplied alpha を出力する場合は true。</param>
+    /// <returns></returns>
+    public ShaderProgram WithPremultipliedOutput(bool value = true)
+    {
+        PremultipliedOutput = value;
         return this;
     }
 
