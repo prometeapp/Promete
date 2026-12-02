@@ -2,17 +2,20 @@ using System.Collections;
 using System.Drawing;
 using Promete;
 using Promete.Coroutines;
+using Promete.Graphics;
 using Promete.Graphics.Fonts;
 using Promete.Nodes;
 
 namespace Promete.Web.Example;
 
 /// <summary>
-/// その他の検証用シーン。既定フォント、コルーチン、HttpClient による画像取得、メインスレッド判定、View の操作を調べる。
+/// その他の検証用シーン。既定フォント、コルーチン、HttpClient による目次と画像の取得、TextureFactory.Load(Stream)、メインスレッド判定、View の操作を調べる。
 /// </summary>
 public class MiscScene(CoroutineManager coroutine) : Scene
 {
     private static readonly List<string> Lines = [];
+
+    private Texture2D? _probe;
 
     /// <summary>検証結果を JavaScript から読むための文字列。</summary>
     public static string Report => string.Join('\n', Lines);
@@ -47,36 +50,10 @@ public class MiscScene(CoroutineManager coroutine) : Scene
         coroutine.Start(Run());
     }
 
-    private IEnumerator Run()
+    public override void OnDestroy()
     {
-        yield return new WaitForSeconds(0.3f);
-        Lines.Add("coroutine WaitForSeconds(0.3): ok");
-
-        var delay = Task.Delay(200);
-        yield return new WaitForTask(delay);
-        Lines.Add("coroutine WaitForTask(Task.Delay): ok");
-
-        var http = new HttpClient { BaseAddress = new Uri(BaseAddress) };
-        var request = http.GetStreamAsync("assets/ichigo.png");
-        yield return new WaitForTask(request);
-        if (request.IsFaulted)
-        {
-            Lines.Add(
-                "HttpClient GET assets/ichigo.png: "
-                    + request.Exception!.GetBaseException().GetType().Name
-                    + " "
-                    + request.Exception.GetBaseException().Message
-            );
-            yield break;
-        }
-
-        var texture = App.TextureFactory.Load(request.Result);
-        Root.Add(new Sprite(texture).Location(20, 20).Scale(4, 4));
-        Lines.Add($"HttpClient GET + TextureFactory.Load(Stream): ok {texture.Size}");
-
-        Task.Run(() => Lines.Add("Task.Run: ok (IsMainThread=" + App.IsMainThread() + ")"));
-        yield return new WaitForSeconds(0.3f);
-        Lines.Add("done");
+        _probe?.Dispose();
+        _probe = null;
     }
 
     private static void Check(string name, Func<string> action)
@@ -89,5 +66,65 @@ public class MiscScene(CoroutineManager coroutine) : Scene
         {
             Lines.Add($"{name}: FAIL {e.GetType().Name} {e.Message}");
         }
+    }
+
+    private IEnumerator Run()
+    {
+        yield return new WaitForSeconds(0.3f);
+        Lines.Add("coroutine WaitForSeconds(0.3): ok");
+
+        var delay = Task.Delay(200);
+        yield return new WaitForTask(delay);
+        Lines.Add("coroutine WaitForTask(Task.Delay): ok");
+
+        // Package モードではばらのアセットを配信しないので、どちらのモードでも配信される目次を取得する
+        var http = new HttpClient { BaseAddress = new Uri(BaseAddress) };
+        var request = http.GetStreamAsync("promete-assets.json");
+        yield return new WaitForTask(request);
+        if (request.IsFaulted)
+        {
+            Lines.Add(
+                "HttpClient GET promete-assets.json: "
+                    + request.Exception!.GetBaseException().GetType().Name
+                    + " "
+                    + request.Exception.GetBaseException().Message
+            );
+            yield break;
+        }
+
+        using var manifest = request.Result;
+        Lines.Add("HttpClient GET promete-assets.json: ok");
+
+        // アセットではない画像。wwwroot の静的ファイルとして、どちらのモードでも配信される
+        var image = http.GetStreamAsync("misc/http-probe.png");
+        yield return new WaitForTask(image);
+        if (image.IsFaulted)
+        {
+            Lines.Add(
+                "HttpClient GET misc/http-probe.png: "
+                    + image.Exception!.GetBaseException().GetType().Name
+                    + " "
+                    + image.Exception.GetBaseException().Message
+            );
+            yield break;
+        }
+
+        using (var png = image.Result)
+        {
+            Check(
+                "TextureFactory.Load(Stream)",
+                () =>
+                {
+                    var texture = App.TextureFactory.Load(png);
+                    _probe = texture;
+                    Root.Add(new Sprite(texture).Location(16, 200).Scale(8, 8));
+                    return texture.Size.ToString();
+                }
+            );
+        }
+
+        Task.Run(() => Lines.Add("Task.Run: ok (IsMainThread=" + App.IsMainThread() + ")"));
+        yield return new WaitForSeconds(0.3f);
+        Lines.Add("done");
     }
 }
