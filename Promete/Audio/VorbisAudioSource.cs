@@ -56,12 +56,12 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
     }
 
     /// <summary>
-    /// 読み込まれているサンプルのサイズを取得します。(v2.5~) 常に全体のサンプル数を返します。
+    /// 読み込まれているサンプルのサイズを取得します。常に全体のサンプル数です。
     /// </summary>
     public int LoadedSize => _totalFrames * Channels;
 
     /// <summary>
-    /// 全てのサンプルが読み込まれているかどうかを取得します。(v2.5~) 常に <c>true</c> を返します。
+    /// 全てのサンプルが読み込まれているかどうかを取得します。常に <c>true</c> です。
     /// </summary>
     public bool IsLoadingFinished => true;
 
