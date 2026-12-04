@@ -7,19 +7,8 @@ using NVorbis;
 namespace Promete.Audio;
 
 /// <summary>
-/// Ogg Vorbis形式のデータを表すオーディオソースです。
+/// Ogg Vorbis形式のデータを表すオーディオソースです。再生しながら必要な範囲だけをデコードします。
 /// </summary>
-/// <remarks>
-/// <para>
-/// (v2.5~) 全体を前もってデコードせず、<see cref="FillSamples"/> が呼ばれたときに、要求された範囲だけをデコードします。
-/// メモリに保持するのは圧縮されたままのファイルの内容だけで、別スレッドも使いません。
-/// </para>
-/// <para>
-/// 再生位置を前に戻すとき (<see cref="AudioPlayer.Time"/> を減らす、途中から再生し直す等) は、
-/// ファイルの先頭からその位置までデコードし直すため、曲の長さに応じた時間がかかります。
-/// ループ再生の巻き戻しは、ループ開始位置で待機するデコーダーを前もって用意するため、この影響を受けません。
-/// </para>
-/// </remarks>
 public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposable
 {
     // NVorbis の SeekTo は、0.10.5 では位置によって無限ループや例外を起こし、
@@ -49,11 +38,8 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VorbisAudioSource"/> class.
-    /// 指定されたストリームからVorbisオーディオソースを初期化します。
+    /// 指定されたストリームからVorbisオーディオソースを初期化します。ストリームは読み終えたら閉じます。
     /// </summary>
-    /// <remarks>
-    /// ストリームの内容はこのコンストラクターの中ですべて読み込まれ、ストリームは閉じられます。
-    /// </remarks>
     public VorbisAudioSource(Stream stream)
         : this(ReadAllAndClose(stream)) { }
 
@@ -70,19 +56,13 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
     }
 
     /// <summary>
-    /// 読み込まれているサンプルのサイズを取得します。
+    /// 読み込まれているサンプルのサイズを取得します。(v2.5~) 常に全体のサンプル数を返します。
     /// </summary>
-    /// <remarks>
-    /// (v2.5~) 必要な範囲をその場でデコードするようになったため、常に全体のサンプル数 (<see cref="Frames"/> × <see cref="Channels"/>) を返します。
-    /// </remarks>
     public int LoadedSize => _totalFrames * Channels;
 
     /// <summary>
-    /// 全てのサンプルが読み込まれているかどうかを取得します。
+    /// 全てのサンプルが読み込まれているかどうかを取得します。(v2.5~) 常に <c>true</c> を返します。
     /// </summary>
-    /// <remarks>
-    /// (v2.5~) 必要な範囲をその場でデコードするようになったため、常に <c>true</c> を返します。
-    /// </remarks>
     public bool IsLoadingFinished => true;
 
     /// <summary>
@@ -109,10 +89,6 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
     /// <summary>
     /// サンプルデータを指定されたバッファに読み込みます。
     /// </summary>
-    /// <remarks>
-    /// 指定した範囲をこの呼び出しの中でデコードします。直前の読み出しより前の位置を指定すると、
-    /// 先頭からデコードし直すため時間がかかります。
-    /// </remarks>
     /// <returns></returns>
     public (int FilledFrames, bool IsFinished) FillSamples(Span<float> buffer, int offsetFrames)
     {
