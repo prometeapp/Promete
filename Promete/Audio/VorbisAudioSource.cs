@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using NVorbis;
@@ -12,17 +11,15 @@ namespace Promete.Audio;
 public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposable
 {
     // NVorbis の SeekTo は位置によって無限ループ・例外・ずれを起こすため使わない (Promete.Web/DESIGN_NOTES.md §3.4)
-    private const int MaxLoopTargets = 4;
-    private const int MaxPlayingDecoders = 4;
     private const int ScratchFrames = 4096;
 
     private readonly Lock _lock = new();
     private readonly byte[] _data;
     private readonly int _totalFrames;
-    private readonly List<Decoder> _decoders = [];
-    private readonly List<int> _loopTargets = [];
     private readonly float[] _scratch;
-    private long _useCounter;
+    private Decoder? _playing;
+    private Decoder? _standby;
+    private int? _loopStart;
     private bool _disposed;
 
     /// <summary>
@@ -42,11 +39,11 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
     private VorbisAudioSource(byte[] data)
     {
         _data = data;
-        var first = CreateDecoder();
+        _playing = CreateDecoder();
 
-        Channels = first.Reader.Channels;
-        SampleRate = first.Reader.SampleRate;
-        _totalFrames = (int)first.Reader.TotalSamples;
+        Channels = _playing.Reader.Channels;
+        SampleRate = _playing.Reader.SampleRate;
+        _totalFrames = (int)_playing.Reader.TotalSamples;
         Frames = _totalFrames;
         _scratch = new float[ScratchFrames * Channels];
     }
@@ -97,13 +94,16 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
             if (framesToRead <= 0)
                 return (0, true);
 
-            var decoder = AcquireDecoder(offset);
+            var decoder = AcquirePlayingDecoder(offset);
             var filledFrames = ReadFrames(decoder, buffer[..(framesToRead * Channels)]);
-            var reachedEnd = decoder.Ended || decoder.Position >= _totalFrames;
-            if (reachedEnd)
-                RemoveDecoder(decoder);
+            var playingPosition = decoder.Position;
+            if (decoder.Ended || playingPosition >= _totalFrames)
+            {
+                decoder.Reader.Dispose();
+                _playing = null;
+            }
 
-            PrepareLoopDecoders(filledFrames, decoder.Position);
+            AdvanceStandby(filledFrames, playingPosition);
 
             var isFinished = offset + filledFrames >= _totalFrames || filledFrames < framesToRead;
             return (filledFrames, isFinished);
@@ -117,23 +117,11 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
             if (_disposed)
                 return;
 
-            var target = Math.Clamp(loopStartFrames, 0, Math.Max(0, _totalFrames - 1));
-            var index = _loopTargets.IndexOf(target);
-            if (index == 0)
-                return;
-            if (index > 0)
-                _loopTargets.RemoveAt(index);
-            _loopTargets.Insert(0, target);
-
-            if (_loopTargets.Count <= MaxLoopTargets)
-                return;
-
-            var evicted = _loopTargets[^1];
-            _loopTargets.RemoveAt(_loopTargets.Count - 1);
-            for (var i = _decoders.Count - 1; i >= 0; i--)
+            _loopStart = Math.Clamp(loopStartFrames, 0, Math.Max(0, _totalFrames - 1));
+            if (_standby is not null && _standby.Position > _loopStart)
             {
-                if (_decoders[i].StandbyFor == evicted)
-                    RemoveDecoder(_decoders[i]);
+                _standby.Reader.Dispose();
+                _standby = null;
             }
         }
     }
@@ -149,10 +137,10 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
                 return;
             _disposed = true;
 
-            foreach (var decoder in _decoders)
-                decoder.Reader.Dispose();
-            _decoders.Clear();
-            _loopTargets.Clear();
+            _playing?.Reader.Dispose();
+            _standby?.Reader.Dispose();
+            _playing = null;
+            _standby = null;
         }
 
         GC.SuppressFinalize(this);
@@ -168,105 +156,49 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
         }
     }
 
-    private Decoder AcquireDecoder(int offset)
+    private Decoder AcquirePlayingDecoder(int offset)
     {
-        Decoder? exact = null;
-        Decoder? behind = null;
-        foreach (var decoder in _decoders)
+        var playingUsable = _playing is not null && _playing.Position <= offset;
+        var standbyUsable = _standby is not null && _standby.Position <= offset;
+
+        if (standbyUsable && (!playingUsable || _standby!.Position > _playing!.Position))
         {
-            if (decoder.Position == offset)
-            {
-                if (exact is null || (exact.StandbyFor is not null && decoder.StandbyFor is null))
-                    exact = decoder;
-            }
-            else if (
-                decoder.Position < offset
-                && (behind is null || decoder.Position > behind.Position)
-            )
-            {
-                behind = decoder;
-            }
+            _playing?.Reader.Dispose();
+            _playing = _standby;
+            _standby = null;
+        }
+        else if (!playingUsable)
+        {
+            _playing?.Reader.Dispose();
+            _playing = CreateDecoder();
         }
 
-        var chosen = exact ?? behind ?? CreateDecoder();
-        chosen.StandbyFor = null;
-        chosen.LastUsed = ++_useCounter;
-        CatchUpFrames += offset - chosen.Position;
-        Skip(chosen, offset - chosen.Position);
-        TrimPlayingDecoders(chosen);
-        return chosen;
+        var playing = _playing!;
+        CatchUpFrames += offset - playing.Position;
+        Skip(playing, offset - playing.Position);
+        return playing;
     }
 
-    private void PrepareLoopDecoders(int filledFrames, long playingPosition)
+    private void AdvanceStandby(int filledFrames, long playingPosition)
     {
+        if (_loopStart is not { } target)
+            return;
+
+        _standby ??= CreateDecoder();
+        var remaining = target - _standby.Position;
+        if (remaining <= 0)
+            return;
+
         var framesUntilEnd = Math.Max(1, _totalFrames - playingPosition);
-        foreach (var target in _loopTargets)
-        {
-            Decoder? standby = null;
-            foreach (var decoder in _decoders)
-            {
-                if (decoder.StandbyFor == target)
-                {
-                    standby = decoder;
-                    break;
-                }
-            }
-
-            if (standby is null)
-            {
-                standby = CreateDecoder();
-                standby.StandbyFor = target;
-            }
-
-            var remaining = target - standby.Position;
-            if (remaining <= 0)
-                continue;
-
-            var budget = Math.Max(
-                2L * filledFrames,
-                (long)Math.Ceiling(2.0 * remaining * filledFrames / framesUntilEnd)
-            );
-            Skip(standby, Math.Min(remaining, budget));
-        }
-    }
-
-    private void TrimPlayingDecoders(Decoder keep)
-    {
-        while (true)
-        {
-            var count = 0;
-            Decoder? oldest = null;
-            foreach (var decoder in _decoders)
-            {
-                if (decoder.StandbyFor is not null)
-                    continue;
-                count++;
-                if (decoder != keep && (oldest is null || decoder.LastUsed < oldest.LastUsed))
-                    oldest = decoder;
-            }
-
-            if (count <= MaxPlayingDecoders || oldest is null)
-                return;
-            RemoveDecoder(oldest);
-        }
-    }
-
-    private Decoder CreateDecoder()
-    {
-        var reader = new VorbisReader(
-            new MemoryStream(_data, writable: false),
-            closeOnDispose: true
+        var budget = Math.Max(
+            2L * filledFrames,
+            (long)Math.Ceiling(2.0 * remaining * filledFrames / framesUntilEnd)
         );
-        var decoder = new Decoder(reader);
-        _decoders.Add(decoder);
-        return decoder;
+        Skip(_standby, Math.Min(remaining, budget));
     }
 
-    private void RemoveDecoder(Decoder decoder)
-    {
-        decoder.Reader.Dispose();
-        _decoders.Remove(decoder);
-    }
+    private Decoder CreateDecoder() =>
+        new(new VorbisReader(new MemoryStream(_data, writable: false), closeOnDispose: true));
 
     private int ReadFrames(Decoder decoder, Span<float> buffer)
     {
@@ -293,8 +225,7 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
         while (frames > 0 && !decoder.Ended)
         {
             var chunk = (int)Math.Min(frames, ScratchFrames);
-            var read = ReadFrames(decoder, _scratch.AsSpan(0, chunk * Channels));
-            frames -= read;
+            frames -= ReadFrames(decoder, _scratch.AsSpan(0, chunk * Channels));
         }
     }
 
@@ -303,10 +234,6 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
         public VorbisReader Reader { get; } = reader;
 
         public long Position { get; set; }
-
-        public int? StandbyFor { get; set; }
-
-        public long LastUsed { get; set; }
 
         public bool Ended { get; set; }
     }

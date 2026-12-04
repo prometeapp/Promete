@@ -45,6 +45,10 @@ audio.Play(ogg);
 長い曲の終わり近くで `audio.Time` を減らすと、その場で数百ミリ秒ほどかかることがあります。
 先へ進める場合や、ループの巻き戻しでは起きません。
 
+1 つの `VorbisAudioSource` を、複数の `AudioPlayer` で同時に再生するのは避けてください。
+音は正しく鳴りますが、後ろを再生している方が読むたびに先頭からデコードし直すため、とても重くなります。
+同じ曲を同時に鳴らしたいときは、それぞれに `VorbisAudioSource` を作ってください。
+
 :::note
 v2.4 までの `VorbisAudioSource` は、読み込み時に曲全体を別スレッドでデコードしていました。
 v2.5 からは `IsLoadingFinished` は常に `true`、`LoadedSize` は常に全体のサンプル数を返します。

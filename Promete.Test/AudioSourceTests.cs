@@ -332,8 +332,8 @@ public class AudioSourceTests
         var buffer = new float[1024 * channels];
 
         var a = 0;
-        var b = vorbis.Frames!.Value / 2;
-        for (var i = 0; i < 50; i++)
+        var b = vorbis.Frames!.Value / 8;
+        for (var i = 0; i < 3; i++)
         {
             var (filledA, _) = vorbis.FillSamples(buffer, a);
             AssertMatchesReference(buffer.AsSpan(0, filledA * channels), reference, a, channels);
@@ -343,10 +343,6 @@ public class AudioSourceTests
             AssertMatchesReference(buffer.AsSpan(0, filledB * channels), reference, b, channels);
             b += filledB;
         }
-
-        vorbis
-            .CatchUpFrames.Should()
-            .Be(vorbis.Frames!.Value / 2, "2 つ目の位置へ初回に読み進めた分だけのはず");
     }
 
     [Fact]
