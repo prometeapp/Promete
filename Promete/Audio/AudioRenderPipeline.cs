@@ -445,7 +445,6 @@ internal sealed class AudioRenderPipeline
             if (_sourceBuffer.Length < requiredSamples)
                 _sourceBuffer = new float[requiredSamples];
 
-            // ループの瞬間に読み出しが重くならないよう、ループ開始位置を前もってソースに伝える
             if (
                 _loopStartFrames is { } hintedLoopStart
                 && source is ILoopAwareAudioSource loopAware

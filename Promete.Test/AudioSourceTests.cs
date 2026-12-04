@@ -392,9 +392,6 @@ public class AudioSourceTests
 
     private const string VorbisPath = "./assets/amaebi.ogg";
 
-    /// <summary>
-    /// NVorbis で先頭から順に全体をデコードした結果。比較の基準にする。
-    /// </summary>
     private static readonly Lazy<float[]> VorbisReference = new(() =>
     {
         using var reader = new NVorbis.VorbisReader(VorbisPath);

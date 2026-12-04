@@ -7,13 +7,11 @@ using NVorbis;
 namespace Promete.Audio;
 
 /// <summary>
-/// Ogg Vorbis形式のデータを表すオーディオソースです。再生しながら必要な範囲だけをデコードします。
+/// Ogg Vorbis形式のデータを表すオーディオソースです。
 /// </summary>
 public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposable
 {
-    // NVorbis の SeekTo は、0.10.5 では位置によって無限ループや例外を起こし、
-    // 1.0.0-rc.2 でも位置によっては数百フレームずれる (計測は Promete.Web/DESIGN_NOTES.md §3.4)。
-    // そのため SeekTo は使わず、先頭から順に読むデコーダーだけで位置を合わせる。
+    // NVorbis の SeekTo は位置によって無限ループ・例外・ずれを起こすため使わない (Promete.Web/DESIGN_NOTES.md §3.4)
     private const int MaxLoopTargets = 4;
     private const int MaxPlayingDecoders = 4;
     private const int ScratchFrames = 4096;
@@ -22,8 +20,6 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
     private readonly byte[] _data;
     private readonly int _totalFrames;
     private readonly List<Decoder> _decoders = [];
-
-    // 通知されたループ開始位置。先頭ほど最近通知されたもの
     private readonly List<int> _loopTargets = [];
     private readonly float[] _scratch;
     private long _useCounter;
@@ -38,7 +34,7 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VorbisAudioSource"/> class.
-    /// 指定されたストリームからVorbisオーディオソースを初期化します。ストリームは読み終えたら閉じます。
+    /// 指定されたストリームからVorbisオーディオソースを初期化します。
     /// </summary>
     public VorbisAudioSource(Stream stream)
         : this(ReadAllAndClose(stream)) { }
@@ -56,12 +52,12 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
     }
 
     /// <summary>
-    /// 読み込まれているサンプルのサイズを取得します。常に全体のサンプル数です。
+    /// 読み込まれているサンプルのサイズを取得します。
     /// </summary>
     public int LoadedSize => _totalFrames * Channels;
 
     /// <summary>
-    /// 全てのサンプルが読み込まれているかどうかを取得します。常に <c>true</c> です。
+    /// 全てのサンプルが読み込まれているかどうかを取得します。
     /// </summary>
     public bool IsLoadingFinished => true;
 
@@ -81,8 +77,7 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
     public int SampleRate { get; init; }
 
     /// <summary>
-    /// 再生側の読み出しのために、その場で読み捨てたフレーム数の累計です (テスト用)。
-    /// ループの巻き戻しで待機中のデコーダーが使えていれば増えません。
+    /// 再生側の読み出しで読み捨てたフレーム数の累計です (テスト用)。
     /// </summary>
     internal long CatchUpFrames { get; private set; }
 
@@ -110,7 +105,6 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
 
             PrepareLoopDecoders(filledFrames, decoder.Position);
 
-            // 総フレーム数より手前でデコーダーが尽きた場合 (壊れたファイル等) も終端として扱う
             var isFinished = offset + filledFrames >= _totalFrames || filledFrames < framesToRead;
             return (filledFrames, isFinished);
         }
@@ -134,7 +128,6 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
             if (_loopTargets.Count <= MaxLoopTargets)
                 return;
 
-            // 長く通知されていないループ開始位置の待機デコーダーを片付ける
             var evicted = _loopTargets[^1];
             _loopTargets.RemoveAt(_loopTargets.Count - 1);
             for (var i = _decoders.Count - 1; i >= 0; i--)
@@ -175,11 +168,6 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
         }
     }
 
-    /// <summary>
-    /// 指定した位置から読み出すデコーダーを選び、その位置まで読み進めます。
-    /// ちょうどその位置にいるものを優先し、なければ手前にいるもののうち最も近いものを使います。
-    /// どれも先へ進んでいる場合は、新しいデコーダーを先頭から読み進めます。
-    /// </summary>
     private Decoder AcquireDecoder(int offset)
     {
         Decoder? exact = null;
@@ -188,7 +176,6 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
         {
             if (decoder.Position == offset)
             {
-                // 待機中のものは、再生中のものが同じ位置にいなければ使う
                 if (exact is null || (exact.StandbyFor is not null && decoder.StandbyFor is null))
                     exact = decoder;
             }
@@ -210,12 +197,6 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
         return chosen;
     }
 
-    /// <summary>
-    /// 通知されたループ開始位置ごとに、そこで待機するデコーダーを用意して読み進めます。
-    /// 再生しているデコーダーが終端に着くより前に、ループ開始位置へ着くだけの量を読み進めます。
-    /// </summary>
-    /// <param name="filledFrames">今回の読み出しで再生側が進んだフレーム数。</param>
-    /// <param name="playingPosition">再生しているデコーダーの現在位置。</param>
     private void PrepareLoopDecoders(int filledFrames, long playingPosition)
     {
         var framesUntilEnd = Math.Max(1, _totalFrames - playingPosition);
@@ -241,7 +222,6 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
             if (remaining <= 0)
                 continue;
 
-            // 再生側の 2 倍の速さを基本にし、ループ区間が短い場合は終端までに間に合う速さに上げる
             var budget = Math.Max(
                 2L * filledFrames,
                 (long)Math.Ceiling(2.0 * remaining * filledFrames / framesUntilEnd)
@@ -250,9 +230,6 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
         }
     }
 
-    /// <summary>
-    /// 再生用のデコーダーが増えすぎたら、長く使われていないものから片付けます。待機中のものは対象外です。
-    /// </summary>
     private void TrimPlayingDecoders(Decoder keep)
     {
         while (true)
@@ -291,9 +268,6 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
         _decoders.Remove(decoder);
     }
 
-    /// <summary>
-    /// バッファが埋まるか、デコーダーが尽きるまで読みます。読んだフレーム数を返します。
-    /// </summary>
     private int ReadFrames(Decoder decoder, Span<float> buffer)
     {
         var filledSamples = 0;
@@ -314,9 +288,6 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
         return frames;
     }
 
-    /// <summary>
-    /// 指定したフレーム数だけ読み捨てます。
-    /// </summary>
     private void Skip(Decoder decoder, long frames)
     {
         while (frames > 0 && !decoder.Ended)
@@ -327,17 +298,12 @@ public class VorbisAudioSource : IAudioSource, ILoopAwareAudioSource, IDisposabl
         }
     }
 
-    /// <summary>
-    /// 先頭から順に読み進めるデコーダーと、その読み出し位置です。
-    /// </summary>
     private sealed class Decoder(VorbisReader reader)
     {
         public VorbisReader Reader { get; } = reader;
 
-        /// <summary>次に読み出すフレーム位置。</summary>
         public long Position { get; set; }
 
-        /// <summary>ループ開始位置で待機している場合は、その位置。再生に使われたら <c>null</c> になります。</summary>
         public int? StandbyFor { get; set; }
 
         public long LastUsed { get; set; }
