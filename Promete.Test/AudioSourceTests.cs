@@ -209,6 +209,231 @@ public class AudioSourceTests
             sample.Should().BeInRange(-1f, 1f);
     }
 
+    [Fact]
+    public void VorbisAudioSource_IsLoadingFinished_IsTrueFromStart()
+    {
+        using var vorbis = new VorbisAudioSource(VorbisPath);
+
+        vorbis.IsLoadingFinished.Should().BeTrue();
+        vorbis.LoadedSize.Should().Be(vorbis.Frames!.Value * vorbis.Channels);
+    }
+
+    [Fact]
+    public void VorbisAudioSource_SequentialReads_MatchFullDecode()
+    {
+        using var vorbis = new VorbisAudioSource(VorbisPath);
+        var reference = VorbisReference.Value;
+        var channels = vorbis.Channels;
+        var buffer = new float[1024 * channels];
+
+        var offset = 0;
+        var isFinished = false;
+        while (!isFinished)
+        {
+            (var filled, isFinished) = vorbis.FillSamples(buffer, offset);
+            AssertMatchesReference(
+                buffer.AsSpan(0, filled * channels),
+                reference,
+                offset,
+                channels
+            );
+            offset += filled;
+        }
+
+        offset.Should().Be(vorbis.Frames);
+    }
+
+    [Fact]
+    public void VorbisAudioSource_RandomOffsets_MatchFullDecode()
+    {
+        using var vorbis = new VorbisAudioSource(VorbisPath);
+        var reference = VorbisReference.Value;
+        var channels = vorbis.Channels;
+        var totalFrames = vorbis.Frames!.Value;
+        var buffer = new float[2048 * channels];
+
+        // 前へ進む位置と後ろへ戻る位置を混ぜる
+        int[] offsets =
+        [
+            totalFrames / 2,
+            totalFrames / 4,
+            totalFrames - 100,
+            0,
+            1,
+            totalFrames / 3,
+            totalFrames / 3 + 2048,
+            totalFrames / 3 + 5000,
+        ];
+
+        foreach (var offset in offsets)
+        {
+            var (filled, isFinished) = vorbis.FillSamples(buffer, offset);
+            var expectedFrames = Math.Min(2048, totalFrames - offset);
+
+            filled.Should().Be(expectedFrames);
+            isFinished.Should().Be(offset + expectedFrames >= totalFrames);
+            AssertMatchesReference(
+                buffer.AsSpan(0, filled * channels),
+                reference,
+                offset,
+                channels
+            );
+        }
+    }
+
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(0.4)]
+    [InlineData(0.95)]
+    public void VorbisAudioSource_LoopWithNotifiedStart_DoesNotDecodeFromBeginning(double loopRatio)
+    {
+        using var vorbis = new VorbisAudioSource(VorbisPath);
+        ILoopAwareAudioSource loopAware = vorbis;
+        var reference = VorbisReference.Value;
+        var channels = vorbis.Channels;
+        var totalFrames = vorbis.Frames!.Value;
+        var loopStart = (int)(totalFrames * loopRatio);
+        var buffer = new float[1024 * channels];
+
+        // パイプラインと同じく、読み出しのたびにループ開始位置を通知しながら終端まで読む
+        for (var loop = 0; loop < 2; loop++)
+        {
+            var offset = loop == 0 ? 0 : loopStart;
+            var isFinished = false;
+            while (!isFinished)
+            {
+                loopAware.NotifyLoopStart(loopStart);
+                (var filled, isFinished) = vorbis.FillSamples(buffer, offset);
+                offset += filled;
+            }
+        }
+
+        loopAware.NotifyLoopStart(loopStart);
+        var (loopFilled, _) = vorbis.FillSamples(buffer, loopStart);
+
+        AssertMatchesReference(
+            buffer.AsSpan(0, loopFilled * channels),
+            reference,
+            loopStart,
+            channels
+        );
+        vorbis
+            .CatchUpFrames.Should()
+            .Be(0, "ループ開始位置で待機するデコーダーが間に合っているはず");
+    }
+
+    [Fact]
+    public void VorbisAudioSource_InterleavedReaders_MatchFullDecode()
+    {
+        // 1 つのソースを 2 つのプレイヤーで共有した場合を模す
+        using var vorbis = new VorbisAudioSource(VorbisPath);
+        var reference = VorbisReference.Value;
+        var channels = vorbis.Channels;
+        var buffer = new float[1024 * channels];
+
+        var a = 0;
+        var b = vorbis.Frames!.Value / 2;
+        for (var i = 0; i < 50; i++)
+        {
+            var (filledA, _) = vorbis.FillSamples(buffer, a);
+            AssertMatchesReference(buffer.AsSpan(0, filledA * channels), reference, a, channels);
+            a += filledA;
+
+            var (filledB, _) = vorbis.FillSamples(buffer, b);
+            AssertMatchesReference(buffer.AsSpan(0, filledB * channels), reference, b, channels);
+            b += filledB;
+        }
+
+        vorbis
+            .CatchUpFrames.Should()
+            .Be(vorbis.Frames!.Value / 2, "2 つ目の位置へ初回に読み進めた分だけのはず");
+    }
+
+    [Fact]
+    public void VorbisAudioSource_FillSamplesAfterDispose_ReturnsFinished()
+    {
+        var vorbis = new VorbisAudioSource(VorbisPath);
+        vorbis.Dispose();
+
+        var (filled, isFinished) = vorbis.FillSamples(new float[1024 * vorbis.Channels], 0);
+
+        filled.Should().Be(0);
+        isFinished.Should().BeTrue();
+    }
+
+    [Fact]
+    public void VorbisAudioSource_FromStream_ClosesStream()
+    {
+        var stream = new MemoryStream(File.ReadAllBytes(VorbisPath));
+
+        using var vorbis = new VorbisAudioSource(stream);
+
+        stream.CanRead.Should().BeFalse();
+        vorbis.Frames.Should().Be(VorbisReference.Value.Length / vorbis.Channels);
+    }
+
+    [Fact]
+    public void VorbisAudioSource_LoopThroughAudioPlayer_DoesNotDecodeFromBeginning()
+    {
+        var output = new CaptureAudioOutput();
+        using var audioPlayer = new AudioPlayer(output);
+        using var vorbis = new VorbisAudioSource(VorbisPath);
+        var loopStart = vorbis.Frames!.Value / 2;
+        var looped = false;
+        audioPlayer.Loop += (_, _) => looped = true;
+
+        audioPlayer.Play(vorbis, loopStart);
+        for (var i = 0; i < 20_000 && !looped; i++)
+            output.RenderNext();
+
+        looped.Should().BeTrue();
+        vorbis.CatchUpFrames.Should().Be(0);
+    }
+
+    private const string VorbisPath = "./assets/amaebi.ogg";
+
+    /// <summary>
+    /// NVorbis で先頭から順に全体をデコードした結果。比較の基準にする。
+    /// </summary>
+    private static readonly Lazy<float[]> VorbisReference = new(() =>
+    {
+        using var reader = new NVorbis.VorbisReader(VorbisPath);
+        var samples = new float[reader.TotalSamples * reader.Channels];
+        var filled = 0;
+        int read;
+        while (
+            (
+                read = reader.ReadSamples(
+                    samples.AsSpan(filled, Math.Min(8192, samples.Length - filled))
+                )
+            ) > 0
+        )
+        {
+            filled += read;
+        }
+
+        return samples;
+    });
+
+    private static void AssertMatchesReference(
+        ReadOnlySpan<float> actual,
+        float[] reference,
+        int offsetFrames,
+        int channels
+    )
+    {
+        var expected = reference.AsSpan(offsetFrames * channels, actual.Length);
+        for (var i = 0; i < actual.Length; i++)
+        {
+            if (actual[i] != expected[i])
+            {
+                throw new Xunit.Sdk.XunitException(
+                    $"フレーム {offsetFrames + (i / channels)} のサンプルが基準と異なります: {actual[i]} != {expected[i]}"
+                );
+            }
+        }
+    }
+
     // Private helpers
     private static WaveAudioSource LoadWave(byte[] wavBytes)
     {
