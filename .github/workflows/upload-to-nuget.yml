@@ -4,7 +4,10 @@
 #     Release のノートは CHANGELOG.md の "## <パッケージ ID> <バージョン>" の節。無ければ自動生成
 #   - 対象パッケージの一覧は .github/scripts/packages.tsv
 #   - workflow_dispatch では、指定したパッケージを現在の Version で公開できる (既定は dry-run)
-# 必要な設定: secrets.NUGET_API_KEY
+#   - 認証は Trusted Publishing (OIDC)。dry-run でもログインまでは行い、設定の誤りを検出する
+# 必要な設定 (詳細は CONTRIBUTING.md):
+#   vars.NUGET_USER : nuget.org のポリシーを作成したユーザー名 (メールアドレスではない)
+#   nuget.org の Trusted Publishing ポリシー。このファイルの名前を変えたら、ポリシーも直すこと
 
 name: Upload to NuGet
 
@@ -33,6 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
 
     steps:
     - uses: actions/checkout@v4
@@ -70,6 +74,9 @@ jobs:
           fi
         done < .github/scripts/packages.tsv
         echo "公開対象:"; cat targets.txt
+        if [ -s targets.txt ]; then
+          echo "has_targets=true" >> "$GITHUB_OUTPUT"
+        fi
 
     - name: Pack
       run: |
@@ -78,10 +85,18 @@ jobs:
           dotnet pack "$csproj" --configuration Release -o "nupkg/$prefix"
         done < targets.txt
 
+    # 一時 API キーの有効期限は 1 時間。push の直前に取得する
+    - name: NuGet login
+      id: login
+      if: steps.detect.outputs.has_targets == 'true'
+      uses: NuGet/login@v1
+      with:
+        user: ${{ vars.NUGET_USER }}
+
     - name: Publish to nuget
-      if: github.event_name == 'push' || !inputs.dry_run
+      if: steps.detect.outputs.has_targets == 'true' && (github.event_name == 'push' || !inputs.dry_run)
       env:
-        NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
       run: |
         while IFS=$'\t' read -r prefix csproj id version; do
           dotnet nuget push "nupkg/$prefix/*.nupkg" -k "$NUGET_API_KEY" -s "https://api.nuget.org/v3/index.json" --skip-duplicate

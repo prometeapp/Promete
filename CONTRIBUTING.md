@@ -231,11 +231,16 @@ csproj の `PropertyGroup` に書いてください。利用者にはパッケ�
 - GitHub Release を作る。ノートには、`CHANGELOG.md` の該当パッケージ・バージョンの節を使う。節が無ければ自動生成される
 - 公開したプロジェクトとスキップしたプロジェクトを、ジョブのサマリに一覧する
 
-手動で実行（`workflow_dispatch`）すると、指定したパッケージを現在の `Version` で公開できます。既定は dry-run（pack まで）です。
+手動で実行（`workflow_dispatch`）すると、指定したパッケージを現在の `Version` で公開できます。既定は dry-run（pack と nuget.org へのログインまで）です。
 
 必要な設定は次のとおりです。
 
-- Secrets：`NUGET_API_KEY`
+- nuget.org の [Trusted Publishing](https://learn.microsoft.com/ja-jp/nuget/nuget-org/trusted-publishing) ポリシー：長期の API キーは使わず、実行のたびに一時キーを取得します
+    - Policy Owner：パッケージを所有する Organization（`PrometeApp`）
+    - Repository Owner / Repository：`prometeapp` / `promete`
+    - Workflow File：`upload-to-nuget.yml`（ファイル名を変えたら、ポリシーも直す）
+    - Environment：空欄
+- Variables：`NUGET_USER`（ポリシーを作成した nuget.org のユーザー名。メールアドレスではない）
 - Branch Ruleset（`master`）：PR を必須にし、`Check source branch` を required status check にする
 
 ### タグの命名規則
