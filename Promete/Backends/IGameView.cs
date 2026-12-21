@@ -27,8 +27,12 @@ public interface IGameView
     public VectorInt Location { get; set; }
 
     /// <summary>
-    /// ゲームウィンドウのサイズを取得または設定します。
+    /// ゲーム画面のサイズを取得または設定します。
     /// </summary>
+    /// <remarks>
+    /// <see cref="DisplayMode"/> が <see cref="DisplayAttachmentMode.Normal"/> のときは、ウィンドウのサイズと連動します。
+    /// それ以外のときは、ウィンドウのサイズに影響しません。
+    /// </remarks>
     public VectorInt Size { get; set; }
 
     /// <summary>
@@ -110,7 +114,45 @@ public interface IGameView
     public WindowMode Mode { get; set; }
 
     /// <summary>
+    /// ゲーム画面の表示方法を取得または設定します。
+    /// 対応していない環境では常に <see cref="DisplayAttachmentMode.Normal"/> で、設定しても無視されます。
+    /// </summary>
+    public DisplayAttachmentMode DisplayMode
+    {
+        get => DisplayAttachmentMode.Normal;
+        set { }
+    }
+
+    /// <summary>
+    /// ウィンドウのサイズを取得または設定します。
+    /// </summary>
+    /// <remarks>
+    /// <see cref="DisplayMode"/> が <see cref="DisplayAttachmentMode.Normal"/> のときは、
+    /// <see cref="Size"/> に <see cref="Scale"/> を掛けた値と連動します。
+    /// 対応していない環境では、設定しても無視されます。
+    /// </remarks>
+    public VectorInt WindowSize
+    {
+        get => Size * Scale;
+        set { }
+    }
+
+    /// <summary>
+    /// ゲーム画面の表示先を、ウィンドウ内の座標で取得または設定します。マウス座標の変換に使われます。
+    /// </summary>
+    /// <remarks>
+    /// 設定した値は、<see cref="DisplayMode"/> が <see cref="DisplayAttachmentMode.Detached"/> のときにだけ使われます。
+    /// それ以外のときは、自動で計算された値を返します。
+    /// </remarks>
+    public RectInt DisplayRect
+    {
+        get => new(VectorInt.Zero, Size * Scale);
+        set { }
+    }
+
+    /// <summary>
     /// スクリーンショットを撮り、それをテクスチャとして生成します。
+    /// <see cref="DisplayMode"/> が <see cref="DisplayAttachmentMode.Detached"/> のときは、ウィンドウではなくゲーム画面を撮ります。
     /// </summary>
     /// <returns>スクリーンショットのテクスチャ</returns>
     public Texture2D TakeScreenshot();

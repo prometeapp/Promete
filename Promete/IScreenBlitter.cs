@@ -14,6 +14,14 @@ public interface IScreenBlitter
     public RenderTexture ScreenRenderTexture { get; }
 
     /// <summary>
+    /// ポストプロセスを適用し終えた、最後のフレームの描画結果を取得します。
+    /// </summary>
+    /// <remarks>
+    /// 内容は <see cref="BlitToScreen"/> のたびに変わります。フレームをまたいで保持せず、使うたびに取得してください。
+    /// </remarks>
+    public Texture2D OutputTexture => ScreenRenderTexture.Texture;
+
+    /// <summary>
     /// ポストプロセスマテリアルを順番に適用してスクリーンへブリットします。
     /// </summary>
     /// <param name="materials">

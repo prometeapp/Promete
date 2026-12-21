@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Promete.Backends.SilkNetCommon;
+using Promete.Windowing;
 using Silk.NET.Input;
 using SilkMouseButton = Silk.NET.Input.MouseButton;
 
@@ -64,7 +65,7 @@ public sealed class Mouse(PrometeApp app, InputProvider inputProvider) : IInitia
             return;
         var wheel = _mouse.ScrollWheels[0];
         Scroll = (wheel.X, wheel.Y);
-        Position = VectorInt.From(_mouse.Position / app.View.Scale);
+        Position = VectorInt.From(ToScreen(_mouse.Position));
 
         for (var i = 0; i < _buttons.Length; i++)
         {
@@ -130,7 +131,7 @@ public sealed class Mouse(PrometeApp app, InputProvider inputProvider) : IInitia
         if (id < 0 || _buttons.Length <= id)
             return;
 
-        Click?.Invoke(new MouseButtonEventArgs(id, (VectorInt)Vector.From(pos / app.View.Scale)));
+        Click?.Invoke(new MouseButtonEventArgs(id, (VectorInt)Vector.From(ToScreen(pos))));
     }
 
     private void OnMouseDown(IMouse mouse, SilkMouseButton btn)
@@ -140,9 +141,7 @@ public sealed class Mouse(PrometeApp app, InputProvider inputProvider) : IInitia
             return;
 
         _buttons[id].IsButtonDown = true;
-        ButtonDown?.Invoke(
-            new MouseButtonEventArgs(id, VectorInt.From(mouse.Position / app.View.Scale))
-        );
+        ButtonDown?.Invoke(new MouseButtonEventArgs(id, VectorInt.From(ToScreen(mouse.Position))));
     }
 
     private void OnMouseUp(IMouse mouse, SilkMouseButton btn)
@@ -152,14 +151,12 @@ public sealed class Mouse(PrometeApp app, InputProvider inputProvider) : IInitia
             return;
 
         _buttons[id].IsButtonUp = true;
-        ButtonUp?.Invoke(
-            new MouseButtonEventArgs(id, VectorInt.From(mouse.Position / app.View.Scale))
-        );
+        ButtonUp?.Invoke(new MouseButtonEventArgs(id, VectorInt.From(ToScreen(mouse.Position))));
     }
 
     private void OnMouseMove(IMouse mouse, Vector2 pos)
     {
-        pos /= app.View.Scale;
+        pos = ToScreen(pos);
         Move?.Invoke(new MouseEventArgs((VectorInt)Vector.From(pos)));
 
         // マウスが画面に出入りしたときのイベント発火条件をチェックする
@@ -178,4 +175,10 @@ public sealed class Mouse(PrometeApp app, InputProvider inputProvider) : IInitia
             _isMouseOnWindow = false;
         }
     }
+
+    /// <summary>
+    /// ウィンドウ内の座標を、ゲーム画面の座標に変換します。
+    /// </summary>
+    private Vector2 ToScreen(Vector2 position) =>
+        DisplayLayout.WindowToScreen(position, app.View.DisplayRect, app.View.Size);
 }

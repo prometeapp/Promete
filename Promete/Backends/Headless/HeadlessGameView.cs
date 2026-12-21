@@ -49,6 +49,57 @@ public class HeadlessGameView : IGameView
     public string Title { get; set; } = "";
     public WindowMode Mode { get; set; }
 
+    public DisplayAttachmentMode DisplayMode
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            if (field == DisplayAttachmentMode.Normal)
+            {
+                var windowSize = WindowSize;
+                field = value;
+                WindowSize = windowSize;
+                return;
+            }
+
+            field = value;
+        }
+    }
+
+    public VectorInt WindowSize
+    {
+        get => DisplayMode == DisplayAttachmentMode.Normal ? Size * Scale : field;
+        set
+        {
+            field = value;
+            if (DisplayMode == DisplayAttachmentMode.Normal)
+                Size = value / Scale;
+        }
+    }
+
+    public RectInt DisplayRect
+    {
+        get =>
+            DisplayMode switch
+            {
+                DisplayAttachmentMode.Centered => DisplayLayout.CalculateCentered(
+                    WindowSize,
+                    Size,
+                    isAdaptive: false
+                ),
+                DisplayAttachmentMode.CenteredAdaptive => DisplayLayout.CalculateCentered(
+                    WindowSize,
+                    Size,
+                    isAdaptive: true
+                ),
+                DisplayAttachmentMode.Detached => field,
+                _ => new RectInt(VectorInt.Zero, Size * Scale),
+            };
+        set;
+    }
+
     public Texture2D TakeScreenshot() => default;
 
     public Task SaveScreenshotAsync(string path, CancellationToken ct = default) =>
