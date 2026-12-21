@@ -22,7 +22,8 @@ var builder = PrometeApp
     .Use<Gamepads>()
     .Use<ConsoleLayer>()
     .Use<CoroutineManager>()
-    .Use<ImGuiPlugin>();
+    .Use<ImGuiPlugin>()
+    .Use<ImGuiGameView>();
 
 if (DemoKernel.UseVulkan && useValidation)
     builder = builder.UseVulkanValidation();
