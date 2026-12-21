@@ -115,14 +115,19 @@ public class TextureFactoryBaseAsyncTests
         var factory = new MainThreadFactory(app);
         using var stream = CreatePng(2, 2);
 
-        var task = factory.LoadAsync(stream);
+        // メインスレッドから呼ぶと、デコードが先に終わった場合に転送までその場で完了しうる
+        var task = Task.Run(() => factory.LoadAsync(stream));
+
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (factory.PendingUploadRequests < 1 && DateTime.UtcNow < deadline)
+            Thread.Sleep(1);
 
         // メインスレッドがフレームを進めるまで、転送は実行されない
-        Thread.Sleep(100);
+        factory.PendingUploadRequests.Should().Be(1);
         task.IsCompleted.Should().BeFalse();
         factory.UploadThreadIds.Should().BeEmpty();
 
-        var deadline = DateTime.UtcNow.AddSeconds(10);
+        deadline = DateTime.UtcNow.AddSeconds(10);
         while (!task.IsCompleted && DateTime.UtcNow < deadline)
         {
             app.OnUpdate();
