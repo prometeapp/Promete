@@ -68,6 +68,60 @@ View.Mode = WindowMode.Fixed;      // 固定サイズ
 View.Mode = WindowMode.NoFrame;    // フレームなし
 ```
 
+## 表示モード `v2.5~`
+
+`View.DisplayMode` で、ゲーム画面をウィンドウにどう表示するかを選べます。
+
+| モード | 表示方法 |
+| --- | --- |
+| `Normal` (既定) | ゲーム画面の大きさをウィンドウに連動させ、ウィンドウ全体に表示します |
+| `Centered` | ウィンドウの中央に、等倍で表示します |
+| `CenteredAdaptive` | ウィンドウに収まる最大の整数倍に拡大し、中央に表示します |
+| `Detached` | ウィンドウに表示しません。描画結果をプログラムから使います |
+
+`Normal` 以外では、余った部分が黒で塗られます。
+
+例えば、320x240 のドット絵のゲームを、全画面で整数倍に拡大して表示できます。
+
+```csharp
+View.DisplayMode = DisplayAttachmentMode.CenteredAdaptive;
+View.Size = (320, 240);
+View.IsFullScreen = true;
+```
+
+:::caution
+`Normal` 以外のモードは、OpenGL Desktop バックエンドで動作します。Vulkan Desktop と Web では、設定しても無視されます。
+:::
+
+### ゲーム画面の大きさとウィンドウの大きさ
+
+`Normal` 以外では、`View.Size` はゲーム画面の解像度だけを表し、ウィンドウの大きさに影響しません。ウィンドウの大きさは `View.WindowSize` で取得・設定します。
+
+| | `Normal` | それ以外 |
+| --- | --- | --- |
+| `View.Size` を変える | ウィンドウの大きさも変わる | ゲーム画面の解像度だけが変わる |
+| ウィンドウの大きさを変える | `View.Size` も変わる | `View.Size` は変わらない |
+| `View.Scale` | ウィンドウの拡大率 | 使われない |
+
+`Normal` に戻すと、ウィンドウは `View.Size` に `View.Scale` を掛けた大きさになります。
+
+### 描画結果を自分で表示する
+
+`Detached` では、`IScreenBlitter.OutputTexture` から、ポストプロセスを適用し終えた描画結果を取得できます。テクスチャは入れ替わることがあるので、保持せずに毎フレーム取得してください。
+
+```csharp
+var texture = App.GetPlugin<IScreenBlitter>().OutputTexture;
+```
+
+`View.DisplayRect` に、ゲーム画面を表示する場所をウィンドウ内の座標で設定すると、`Mouse` の座標がゲーム画面の座標に変換されます。`Detached` 以外では `View.DisplayRect` は自動で決まり、設定した値は使われません。
+
+```csharp
+View.DisplayMode = DisplayAttachmentMode.Detached;
+View.DisplayRect = new RectInt(100, 50, 640, 480);
+```
+
+ImGui のウィンドウに表示する場合は、[ImGUI連携](/guide/plugins/imgui#ゲーム画面を-imgui-の中に表示する-v25)の `ImGuiGameView` を使えます。
+
 ## スクリーンショット
 
 ```csharp
@@ -77,6 +131,8 @@ var texture = View.TakeScreenshot();
 // ファイルに保存
 await View.SaveScreenshotAsync("screenshot.png");
 ```
+
+表示モードが `Detached` のときは、ウィンドウではなくゲーム画面を撮ります。(v2.5~)
 
 ## イベント
 

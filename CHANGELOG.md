@@ -1,3 +1,23 @@
+## Unreleased
+
+### Promete
+
+#### Features
+
+- ゲーム画面の表示方法を選べる `IGameView.DisplayMode` を追加しました
+    - `DisplayAttachmentMode.Normal` / `Centered` / `CenteredAdaptive` / `Detached` から選べます。既定は `Normal` で、従来と同じ動作です
+    - `Normal` 以外では、`IGameView.Size` がウィンドウの大きさと連動しなくなります。ウィンドウの大きさは、追加した `IGameView.WindowSize` で取得・設定できます
+    - ウィンドウ内の表示先を表す `IGameView.DisplayRect` を追加しました。`Mouse` の座標は、これを基準に変換されます
+    - `Normal` 以外は、OpenGL デスクトップバックエンドで動作します。Vulkan デスクトップと Web では、設定しても無視されます
+- ポストプロセスを適用し終えた描画結果を取得できる `IScreenBlitter.OutputTexture` を追加しました
+
+### Promete.ImGui
+
+#### Features
+
+- ゲーム画面を ImGui のウィンドウの中に表示する `ImGuiGameView` を追加しました
+    - OpenGL デスクトップバックエンドで動作します
+
 ## Promete 2.4.0
 
 レイアウト用のコンテナ (`StackContainer`、`Container.AutoSize`)、自由に変形できる `DeformedSprite`、ノードの合成モード (`BlendMode`)、実行中に切り替えられる VSync などを追加しました。

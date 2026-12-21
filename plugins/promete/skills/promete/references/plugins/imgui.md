@@ -87,6 +87,53 @@ var app = PrometeApp.Create()
     .BuildWithOpenGLDesktop();
 ```
 
+## ゲーム画面を ImGui の中に表示する `v2.5~`
+
+`ImGuiGameView` を使うと、ゲーム画面を ImGui のウィンドウの中に表示できます。ゲームの周りにデバッグ用の UI を並べるときなどに便利です。
+
+```csharp
+var app = PrometeApp.Create()
+    .Use<ImGuiPlugin>()
+    .Use<ImGuiGameView>()
+    .BuildWithOpenGLDesktop();
+
+class MainScene(ImGuiPlugin imgui, ImGuiGameView gameView) : Scene
+{
+    public override void OnStart()
+    {
+        imgui.Render += OnRenderUI;
+    }
+
+    public override void OnDestroy()
+    {
+        imgui.Render -= OnRenderUI;
+        gameView.Detach();
+    }
+
+    private void OnRenderUI()
+    {
+        gameView.Draw("Game");
+    }
+}
+```
+
+`Draw` を呼ぶと、[表示モード](/guide/manual/gameview#表示モード-v25)が `Detached` に切り替わります。元に戻すには、`Draw` を呼ぶのをやめて `Detach` を呼んでください。ウィンドウを自分で用意する場合は、`Draw` の代わりに `DrawContent` を呼びます。
+
+大きさの決め方は、`Fit` で選べます。
+
+- `ImGuiGameViewFit.IntegerScale` (既定)<br/>解像度を変えず、収まる最大の整数倍に拡大して中央に表示します
+- `ImGuiGameViewFit.MatchRegion`<br/>`View.Size` を表示領域の大きさに合わせます。`Scale` で拡大率を指定できます
+
+マウスの座標は自動で変換されますが、ボタンやキーの入力は、ほかの ImGui のウィンドウを操作しているときにもゲームに届きます。必要に応じて、次のプロパティで判定してください。
+
+- `WantsMouse`<br/>マウスの操作をゲームが受け取るべきかどうか。ゲーム画面の上で押したボタンは、カーソルが外に出ても離すまで `true` になります
+- `IsHovered`<br/>カーソルがゲーム画面の上にあるかどうか
+- `IsFocused`<br/>ゲーム画面のウィンドウがフォーカスされているかどうか
+
+:::caution
+`ImGuiGameView` は、OpenGL Desktop バックエンドで動作します。それ以外では、`Draw` や `DrawContent` を呼ぶと `NotSupportedException` がスローされます。
+:::
+
 ## 主なAPI
 
 - `ImGuiPlugin.Render`<br/>ImGUI描画時に呼ばれるイベント
