@@ -15,7 +15,6 @@ namespace Promete.Backends.GL;
 
 public class OpenGLDesktopGameView : IGLGameView
 {
-    private byte[] _screenshotBuffer = [];
     private readonly PrometeApp _app;
     private readonly TextureFactoryBase _textureFactory;
 
@@ -54,7 +53,10 @@ public class OpenGLDesktopGameView : IGLGameView
             if (field == value)
                 return;
             field = value;
-            UpdateWindowSize();
+            if (DisplayMode == DisplayAttachmentMode.Normal)
+                UpdateWindowSize();
+            else
+                Resize?.Invoke();
         }
     } = (640, 480);
 
@@ -72,7 +74,8 @@ public class OpenGLDesktopGameView : IGLGameView
                     "Scale must be 1, 2, 4, or 8."
                 );
             field = value;
-            UpdateWindowSize();
+            if (DisplayMode == DisplayAttachmentMode.Normal)
+                UpdateWindowSize();
         }
     } = 1;
 
@@ -159,6 +162,52 @@ public class OpenGLDesktopGameView : IGLGameView
             };
     }
 
+    public DisplayAttachmentMode DisplayMode
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            if (value == DisplayAttachmentMode.Normal)
+                UpdateWindowSize();
+        }
+    }
+
+    public VectorInt WindowSize
+    {
+        get => (NativeWindow.Size.X, NativeWindow.Size.Y);
+        set
+        {
+            if (DisplayMode == DisplayAttachmentMode.Normal)
+                Size = value / Scale;
+            else
+                NativeWindow.Size = new Vector2D<int>(value.X, value.Y);
+        }
+    }
+
+    public RectInt DisplayRect
+    {
+        get =>
+            DisplayMode switch
+            {
+                DisplayAttachmentMode.Centered => DisplayLayout.CalculateCentered(
+                    WindowSize,
+                    Size,
+                    isAdaptive: false
+                ),
+                DisplayAttachmentMode.CenteredAdaptive => DisplayLayout.CalculateCentered(
+                    WindowSize,
+                    Size,
+                    isAdaptive: true
+                ),
+                DisplayAttachmentMode.Detached => field,
+                _ => new RectInt(VectorInt.Zero, Size * Scale),
+            };
+        set;
+    }
+
     public Texture2D TakeScreenshot()
     {
         return _textureFactory.LoadFromImage(TakeScreenshotAsImage());
@@ -175,31 +224,56 @@ public class OpenGLDesktopGameView : IGLGameView
     public void UpdateWindowSize()
     {
         NativeWindow.Size = new Vector2D<int>(Size.X, Size.Y) * Scale;
-        var fb = NativeWindow.FramebufferSize;
-
-        // TODO: オフスクリーンレンダリングによって動かなくなってる気がするので確認したい
-        _screenshotBuffer = new byte[fb.X * fb.Y * Scale * 4];
     }
 
-    private unsafe RgbaImage TakeScreenshotAsImage()
+    private RgbaImage TakeScreenshotAsImage()
     {
-        fixed (byte* buffer = _screenshotBuffer)
+        if (DisplayMode == DisplayAttachmentMode.Detached)
+            return ReadTexture(_app.GetPlugin<IScreenBlitter>().OutputTexture);
+
+        return ReadPixels(ActualSize * Scale);
+    }
+
+    private RgbaImage ReadTexture(Texture2D texture)
+    {
+        GL.GetInteger(GLEnum.FramebufferBinding, out var previousFramebuffer);
+        var framebuffer = GL.GenFramebuffer();
+        GL.BindFramebuffer(GLEnum.Framebuffer, framebuffer);
+        GL.FramebufferTexture2D(
+            GLEnum.Framebuffer,
+            GLEnum.ColorAttachment0,
+            GLEnum.Texture2D,
+            (uint)texture.Handle,
+            0
+        );
+
+        var image = ReadPixels(texture.Size);
+
+        GL.BindFramebuffer(GLEnum.Framebuffer, (uint)previousFramebuffer);
+        GL.DeleteFramebuffer(framebuffer);
+        return image;
+    }
+
+    /// <summary>
+    /// 現在のフレームバッファから、左下を原点とする範囲のピクセルを読み取ります。
+    /// </summary>
+    private unsafe RgbaImage ReadPixels(VectorInt size)
+    {
+        var pixels = new byte[size.X * size.Y * 4];
+        fixed (byte* buffer = pixels)
         {
-            GL?.ReadPixels(
+            GL.ReadPixels(
                 0,
                 0,
-                (uint)(ActualWidth * Scale),
-                (uint)(ActualHeight * Scale),
+                (uint)size.X,
+                (uint)size.Y,
                 PixelFormat.Rgba,
                 PixelType.UnsignedByte,
                 buffer
             );
         }
 
-        var width = ActualWidth * Scale;
-        var height = ActualHeight * Scale;
-        var pixels = _screenshotBuffer.AsSpan(0, width * height * 4).ToArray();
-        return RgbaImage.FromBuffer(width, height, pixels).FlipVertical();
+        return RgbaImage.FromBuffer(size.X, size.Y, pixels).FlipVertical();
     }
 
     private void OnLoad()
@@ -212,7 +286,8 @@ public class OpenGLDesktopGameView : IGLGameView
     private void OnResize(Vector2D<int> vec)
     {
         GL?.Viewport(NativeWindow.FramebufferSize);
-        Size = (VectorInt)((Vector)ActualSize / PixelRatio);
+        if (DisplayMode == DisplayAttachmentMode.Normal)
+            Size = (VectorInt)((Vector)ActualSize / PixelRatio);
         Resize?.Invoke();
     }
 

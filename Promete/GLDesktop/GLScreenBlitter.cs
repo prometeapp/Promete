@@ -4,6 +4,7 @@ using Promete.Backends;
 using Promete.Backends.GL;
 using Promete.Graphics;
 using Promete.Graphics.Rendering.GL;
+using Promete.Windowing;
 using Silk.NET.OpenGL;
 
 namespace Promete.GLDesktop;
@@ -29,6 +30,9 @@ internal sealed class GLScreenBlitter : IScreenBlitter, IDisposable
     private RenderTexture? _pingPong0;
     private RenderTexture? _pingPong1;
 
+    // 最後のフレームの描画結果を持つバッファ
+    private RenderTexture? _output;
+
     private bool _initialized;
     private bool _disposed;
 
@@ -43,6 +47,8 @@ internal sealed class GLScreenBlitter : IScreenBlitter, IDisposable
     /// 全描画のキャプチャ先 RenderTexture を取得します。
     /// </summary>
     public RenderTexture ScreenRenderTexture { get; private set; } = null!;
+
+    public Texture2D OutputTexture => (_output ?? ScreenRenderTexture).Texture;
 
     public void InitializeScreenRenderTexture()
     {
@@ -77,11 +83,30 @@ internal sealed class GLScreenBlitter : IScreenBlitter, IDisposable
             pingIdx = 1 - pingIdx;
         }
 
-        // バッファへの描画結果をスクリーンへ描画（物理ピクセル全体を覆う）
+        _output = src;
         gl.BindFramebuffer(GLEnum.Framebuffer, 0);
         var fb = _view.FramebufferSize;
-        gl.Viewport(0, 0, (uint)fb.X, (uint)fb.Y);
-        BlitQuad(gl, src, material: _defaultMaterial);
+
+        if (_view.DisplayMode == DisplayAttachmentMode.Normal)
+        {
+            // バッファへの描画結果をスクリーンへ描画（物理ピクセル全体を覆う）
+            gl.Viewport(0, 0, (uint)fb.X, (uint)fb.Y);
+            BlitQuad(gl, src, material: _defaultMaterial);
+        }
+        else
+        {
+            gl.ClearColor(0, 0, 0, 1);
+            gl.Clear(ClearBufferMask.ColorBufferBit);
+
+            if (_view.DisplayMode != DisplayAttachmentMode.Detached)
+            {
+                var rect = GetPhysicalDisplayRect(fb);
+                gl.Viewport(rect.Left, rect.Top, (uint)rect.Width, (uint)rect.Height);
+                BlitQuad(gl, src, material: _defaultMaterial);
+            }
+
+            gl.Viewport(0, 0, (uint)fb.X, (uint)fb.Y);
+        }
 
         gl.Enable(GLEnum.Blend);
     }
@@ -128,6 +153,26 @@ internal sealed class GLScreenBlitter : IScreenBlitter, IDisposable
         gl.BindTexture(GLEnum.Texture2D, 0);
     }
 
+    /// <summary>
+    /// ゲーム画面の表示先を、左下を原点とする物理ピクセルの座標で取得します。
+    /// </summary>
+    private RectInt GetPhysicalDisplayRect(VectorInt framebufferSize)
+    {
+        var rect = _view.DisplayRect;
+        var windowSize = _view.WindowSize;
+        if (windowSize.X <= 0 || windowSize.Y <= 0)
+            return rect;
+
+        var ratioX = (float)framebufferSize.X / windowSize.X;
+        var ratioY = (float)framebufferSize.Y / windowSize.Y;
+        return new RectInt(
+            (int)MathF.Round(rect.Left * ratioX),
+            (int)MathF.Round((windowSize.Y - rect.Top - rect.Height) * ratioY),
+            (int)MathF.Round(rect.Width * ratioX),
+            (int)MathF.Round(rect.Height * ratioY)
+        );
+    }
+
     private void EnsurePingPongBuffers()
     {
         var size = ScreenRenderTexture.Size;
@@ -138,6 +183,8 @@ internal sealed class GLScreenBlitter : IScreenBlitter, IDisposable
     private void OnViewResize()
     {
         var size = _view.Size;
+        if (ScreenRenderTexture.Size == size)
+            return;
         ScreenRenderTexture.Resize(size);
         _pingPong0?.Resize(size);
         _pingPong1?.Resize(size);
