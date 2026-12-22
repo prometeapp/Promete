@@ -377,6 +377,38 @@ public sealed class PrometeApp : IDisposable
     }
 
     /// <summary>
+    /// 登録していないクラスのインスタンスを、コンストラクタにプラグインを注入して生成します。
+    /// </summary>
+    /// <typeparam name="T">生成するクラス。</typeparam>
+    /// <param name="args">プラグイン以外のコンストラクタ引数。</param>
+    /// <returns>新しいインスタンス。</returns>
+    /// <exception cref="InvalidOperationException">アプリケーションの構築が完了していない。または、必要なプラグインが登録されていない。</exception>
+    public T Instantiate<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] T
+    >(params object[] args)
+        where T : class
+    {
+        ThrowIfProviderNotBuilt();
+        return ActivatorUtilities.CreateInstance<T>(_provider, args);
+    }
+
+    /// <summary>
+    /// 登録していないクラスのインスタンスを、コンストラクタにプラグインを注入して生成します。
+    /// </summary>
+    /// <param name="type">生成するクラスを表す型。</param>
+    /// <param name="args">プラグイン以外のコンストラクタ引数。</param>
+    /// <returns>新しいインスタンス。</returns>
+    /// <exception cref="InvalidOperationException">アプリケーションの構築が完了していない。または、必要なプラグインが登録されていない。</exception>
+    public object Instantiate(
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] Type type,
+        params object[] args
+    )
+    {
+        ThrowIfProviderNotBuilt();
+        return ActivatorUtilities.CreateInstance(_provider, type, args);
+    }
+
+    /// <summary>
     /// シーンを読み込みます。現在読み込まれているシーンがある場合、そのシーンは破棄されます。
     /// </summary>
     /// <typeparam name="TScene">読み込むシーン。</typeparam>
@@ -670,6 +702,16 @@ public sealed class PrometeApp : IDisposable
         _services.AddSingleton(AudioProvider);
         _provider = _services.BuildServiceProvider();
         Current = this;
+    }
+
+    private void ThrowIfProviderNotBuilt()
+    {
+        if (_provider is null)
+        {
+            throw new InvalidOperationException(
+                "Instantiate cannot be called until the application has been built."
+            );
+        }
     }
 
     private void ProcessNextFrameQueue()

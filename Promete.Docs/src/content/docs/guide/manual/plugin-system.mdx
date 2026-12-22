@@ -122,6 +122,40 @@ public class DirectAccessScene : Scene
 }
 ```
 
+## 登録していないクラスの生成 `v2.5~`
+
+`Instantiate<T>()` を使うと、`Use<T>()` で登録していないクラスも、コンストラクタ注入で生成できます。敵キャラクターのように、プラグインを使うオブジェクトをいくつも作りたいときに便利です。
+
+プラグイン以外の値は、引数で渡します。
+
+```csharp
+public class Player(Keyboard keyboard, string name)
+{
+    public string Name => name;
+
+    public bool IsJumping => keyboard.Space.IsPressed;
+}
+
+public class GameScene : Scene
+{
+    public override void OnStart()
+    {
+        // keyboard は自動的に注入され、name には "Alice" が渡される
+        var player = App.Instantiate<Player>("Alice");
+    }
+}
+```
+
+生成する型が実行時に決まる場合は、`App.Instantiate(type, "Alice")` のように `Type` を渡します。
+
+`Instantiate` で生成したインスタンスは、プラグインとは次の点が異なります。
+
+- 呼び出すたびに新しく生成されます。`GetPlugin<T>()` では取得できません
+- 後述の `IInitializable` や `IUpdatable` を実装していても、`OnStart` や `OnUpdate` は自動的に呼び出されません
+- `IDisposable` を実装している場合は、使い終わったら自分で `Dispose` を呼び出してください
+
+必要なプラグインが登録されていない場合や、アプリケーションの構築が終わる前に呼び出した場合は、`InvalidOperationException` がスローされます。
+
 ## カスタムプラグインの作成
 
 独自のプラグインを作成することもできます。機能の集約や、シーンをまたいで共有するデータマネージャーなどは、プラグイン化がおすすめです。
