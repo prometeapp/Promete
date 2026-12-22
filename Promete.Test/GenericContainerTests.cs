@@ -8,14 +8,14 @@ using Promete.Nodes;
 
 namespace Promete.Test;
 
-public class TypedContainerTests
+public class GenericContainerTests
 {
     [Fact]
     public void Foreach_ShouldEnumerateChildrenAsTInInsertionOrder()
     {
         // Arrange
         var removed = new Enemy(99);
-        var container = new TypedContainer<Enemy> { new Enemy(2), removed };
+        var container = new Container<Enemy> { new Enemy(2), removed };
         container.AddRange(new Enemy(3), new Enemy(4));
         container.Insert(0, new Enemy(1));
 
@@ -36,7 +36,7 @@ public class TypedContainerTests
     {
         // Arrange
         var texture = new Texture2D(1, (16, 16), _ => { });
-        var container = new TypedContainer<Enemy>(isTrimmable: true)
+        var container = new Container<Enemy>(isTrimmable: true)
         {
             new Enemy(1, texture) { Size = (10, 20), Location = (5, 5) },
         };
@@ -99,7 +99,7 @@ public class TypedContainerTests
         IEnumerable<Enemy> more = [new Enemy(3), new Enemy(4)];
 
         // Act
-        TypedContainer<Enemy> container = new TypedContainer<Enemy>()
+        Container<Enemy> container = new Container<Enemy>()
             .Children(new Enemy(1), new Enemy(2))
             .Children(more)
             .Name("enemies");
@@ -157,7 +157,7 @@ public class TypedContainerTests
             public static class Target
             {
                 public static void Run(
-                    TypedContainer<Sprite> container,
+                    Container<Sprite> container,
                     Sprite sprite,
                     Node node,
                     IEnumerable<Sprite> sprites,
@@ -174,7 +174,7 @@ public class TypedContainerTests
 
         return CSharpCompilation
             .Create(
-                "TypedContainerUsage",
+                "GenericContainerUsage",
                 [CSharpSyntaxTree.ParseText(source)],
                 references,
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)

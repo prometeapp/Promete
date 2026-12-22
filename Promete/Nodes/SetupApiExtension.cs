@@ -121,7 +121,7 @@ public static class SetupApiExtension
     /// 型付きコンテナに子ノードを追加します (v2.5~)
     /// </summary>
     /// <returns></returns>
-    public static TypedContainer<T> Children<T>(this TypedContainer<T> node, params T[] children)
+    public static Container<T> Children<T>(this Container<T> node, params T[] children)
         where T : Node
     {
         node.AddRange(children);
@@ -132,10 +132,7 @@ public static class SetupApiExtension
     /// 型付きコンテナに子ノードのコレクションを追加します (v2.5~)
     /// </summary>
     /// <returns></returns>
-    public static TypedContainer<T> Children<T>(
-        this TypedContainer<T> node,
-        IEnumerable<T> children
-    )
+    public static Container<T> Children<T>(this Container<T> node, IEnumerable<T> children)
         where T : Node
     {
         node.AddRange(children);

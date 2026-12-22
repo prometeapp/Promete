@@ -10,7 +10,7 @@
     - ウィンドウ内の表示先を表す `IGameView.DisplayRect` を追加しました。`Mouse` の座標は、これを基準に変換されます
     - `Normal` 以外は、OpenGL デスクトップバックエンドで動作します。Vulkan デスクトップと Web では、設定しても無視されます
 - ポストプロセスを適用し終えた描画結果を取得できる `IScreenBlitter.OutputTexture` を追加しました
-- 子ノードの型を `T` に固定できる `TypedContainer<T>` を追加しました (#167)
+- 子ノードの型を `T` に固定できる `Container<T>` を追加しました (#167)
     - `Container` と同じ描画・トリム・`AutoSize` の動作です。`T` 以外のノードを追加するとコンパイルエラーになります
     - Setup API の `.Children(...)` でも使えます
 
@@ -22,7 +22,7 @@
     - `Stream` から作る場合は、コンストラクターの中でストリームを最後まで読み、閉じます
     - 再生中に `Dispose` すると、そこで再生が終わります
     - 再生位置を前に戻すと、曲の先頭からデコードし直すため、長い曲では時間がかかることがあります。ループ再生では起きません
-- `ContainableNode.IsTrimmable` を非推奨にしました。`Container` と `TypedContainer<T>` の `IsTrimmable` は、これまでどおり使えます (#167)
+- `ContainableNode.IsTrimmable` を非推奨にしました。`Container` と `Container<T>` の `IsTrimmable` は、これまでどおり使えます (#167)
 
 ### Promete.ImGui
 

@@ -21,7 +21,7 @@ public abstract class ContainableNode : Node
     private bool _isSortingRequested = true;
 
     [Obsolete(
-        "ContainableNode.IsTrimmable は非推奨になりました。代わりに Container または TypedContainer<T> の IsTrimmable を使用してください。"
+        "ContainableNode.IsTrimmable は非推奨になりました。代わりに Container または Container<T> の IsTrimmable を使用してください。"
     )]
     protected internal bool IsTrimmable;
 

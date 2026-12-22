@@ -121,17 +121,17 @@ Console.WriteLine(container.Size);
 
 ## 子ノードの型を固定する `v2.5~`
 
-`TypedContainer<T>` は、子ノードの型を `T` に固定した `Container` です。`T` には `Node` の派生型を指定します。描画・トリム・`AutoSize` の動作は `Container` と同じです。
+`Container<T>` は、子ノードの型を `T` に固定したコンテナです。`T` には `Node` の派生型を指定します。描画・トリム・`AutoSize` の動作は `Container` と同じです。
 
-```csharp title="TypedContainer<T> の作成"
-var enemies = new TypedContainer<Enemy>
+```csharp title="Container<T> の作成"
+var enemies = new Container<Enemy>
 {
     new Enemy(texture).Location(0, 0),
     new Enemy(texture).Location(64, 0),
 };
 
 // Setup API の Children でも追加できる
-var bullets = new TypedContainer<Bullet>()
+var bullets = new Container<Bullet>()
     .Children(new Bullet(texture), new Bullet(texture))
     .Name("bullets");
 ```
@@ -152,10 +152,10 @@ enemies.Add(new Sprite(texture)); // コンパイルエラー
 ```
 
 :::caution
-`TypedContainer<T>` は `Container` の派生ではありません。`Container` 型の変数や引数には渡せません。`Container` が必要な場合は、型の情報を失うことになります。
+`Container<T>` は `Container` の派生ではありません。`Container` 型の変数や引数には渡せません。子ノードを読み取るだけの処理なら、引数の型を `IEnumerable<Node>` にすると、どちらも渡せます。
 :::
 
-`Children` 拡張メソッドは、`Container` とその派生クラスでは元の型をそのまま返します。`TypedContainer<T>` を継承した独自クラスで `.Children(...)` を呼ぶと、戻り値の型は独自クラスではなく `TypedContainer<T>` になります。独自クラスの型を保ちたい場合は、`Children` を使わずに `Add` / `AddRange` を呼んでください。
+`Children` 拡張メソッドは、`Container` とその派生クラスでは元の型をそのまま返します。`Container<T>` を継承した独自クラスで `.Children(...)` を呼ぶと、戻り値の型は独自クラスではなく `Container<T>` になります。独自クラスの型を保ちたい場合は、`Children` を使わずに `Add` / `AddRange` を呼んでください。
 
 ## コレクション操作
 
