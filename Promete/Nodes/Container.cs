@@ -29,6 +29,16 @@ public class Container<T> : ContainableNode, IEnumerable<T>
     }
 
     /// <summary>
+    /// 子ノードが追加されたときに発生します。 (v2.5~)
+    /// </summary>
+    public event Action<T>? ChildAdded;
+
+    /// <summary>
+    /// 子ノードが外れたときに発生します。 (v2.5~)
+    /// </summary>
+    public event Action<T>? ChildRemoved;
+
+    /// <summary>
     /// コンテナ内の子ノードの数を取得します。
     /// </summary>
     public int Count => children.Count;
@@ -107,6 +117,26 @@ public class Container<T> : ContainableNode, IEnumerable<T>
         _isLayoutDirty = true;
 
         NotifyLayoutChanged();
+    }
+
+    /// <summary>
+    /// 子ノードが追加されたとき、<see cref="ChildAdded"/> を発生させます。 (v2.5~)
+    /// </summary>
+    /// <param name="child">追加された子ノード</param>
+    protected override void OnChildAdded(Node child)
+    {
+        base.OnChildAdded(child);
+        RaiseChildEvent(ChildAdded, child);
+    }
+
+    /// <summary>
+    /// 子ノードが外れたとき、<see cref="ChildRemoved"/> を発生させます。 (v2.5~)
+    /// </summary>
+    /// <param name="child">外れた子ノード</param>
+    protected override void OnChildRemoved(Node child)
+    {
+        base.OnChildRemoved(child);
+        RaiseChildEvent(ChildRemoved, child);
     }
 
     public override void Collect(RenderCommandQueue queue, RenderContext ctx)
@@ -217,6 +247,24 @@ public class Container<T> : ContainableNode, IEnumerable<T>
     public bool Remove(T node)
     {
         return base.Remove(node);
+    }
+
+    /// <summary>
+    /// 購読者が2つ以上のときは、通知中の子ノードの増減を禁止しながらイベントを発生させます。
+    /// </summary>
+    private void RaiseChildEvent(Action<T>? handler, Node child)
+    {
+        if (handler is null || IsDestroyed)
+            return;
+
+        var item = (T)child;
+        if (handler.GetInvocationList().Length < 2)
+        {
+            handler(item);
+            return;
+        }
+
+        RunWithNotificationLock(() => handler(item));
     }
 
     /// <summary>

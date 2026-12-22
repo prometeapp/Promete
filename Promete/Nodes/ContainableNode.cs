@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using Promete.Graphics.Rendering;
@@ -19,6 +20,11 @@ public abstract class ContainableNode : Node
     protected readonly ObservableCollection<Node> children = [];
 
     private bool _isSortingRequested = true;
+    private int _notificationLockDepth;
+    private readonly Dictionary<Node, int> _membershipStamps = new(
+        ReferenceEqualityComparer.Instance
+    );
+    private int _attachCount;
 
     [Obsolete(
         "ContainableNode.IsTrimmable は非推奨になりました。代わりに Container または Container<T> の IsTrimmable を使用してください。"
@@ -62,12 +68,9 @@ public abstract class ContainableNode : Node
             children[i].Update();
         }
 
-        for (var i = children.Count - 1; i >= 0; i--)
-        {
-            if (!children[i].IsDestroyed)
-                continue;
-            children.RemoveAt(i);
-        }
+        var startStamp = _attachCount;
+        foreach (var child in children.Where(c => c.IsDestroyed).ToArray())
+            DetachChild(child, startStamp);
     }
 
     internal override void BeforeRender()
@@ -111,38 +114,93 @@ public abstract class ContainableNode : Node
         _isSortingRequested = false;
     }
 
+    /// <summary>
+    /// 子ノードが追加されたあとに呼ばれます。上書きする場合は base を呼んでください。 (v2.5~)
+    /// base を呼ばないと、<see cref="Container{T}.ChildAdded"/> が発火しません。
+    /// </summary>
+    /// <param name="child">追加された子ノード</param>
+    protected virtual void OnChildAdded(Node child) { }
+
+    /// <summary>
+    /// 子ノードが外れたあとに呼ばれます。上書きする場合は base を呼んでください。 (v2.5~)
+    /// base を呼ばないと、<see cref="Container{T}.ChildRemoved"/> が発火しません。
+    /// </summary>
+    /// <param name="child">外れた子ノード</param>
+    protected virtual void OnChildRemoved(Node child) { }
+
     protected void Add(Node node)
     {
-        if (node == this)
-        {
-            throw new ArgumentException(
-                "ノードの子要素に自分自身を追加することはできません。",
-                nameof(node)
-            );
-        }
-
-        node.Parent?.Remove(node);
+        PrepareToAttach(node);
+        DetachFromOldParent(node);
 
         node.Parent = this;
         children.Add(node);
+        _membershipStamps[node] = ++_attachCount;
         node.UpdateModelMatrix();
+        NotifyChildAdded(node);
     }
 
     protected bool Remove(Node node)
     {
+        ThrowIfNotifying();
         node.Parent = null;
-        return children.Remove(node);
+        var index = IndexOfChild(node);
+        if (index < 0)
+            return false;
+        children.RemoveAt(index);
+        _membershipStamps.Remove(node);
+        NotifyChildRemoved(node);
+        return true;
     }
 
     protected void Clear()
     {
-        foreach (var child in children)
-            child.Parent = null;
-        children.Clear();
-        SortedChildren = [];
+        ThrowIfNotifying();
+        var startStamp = _attachCount;
+        foreach (var child in children.ToArray())
+            DetachChild(child, startStamp);
+        SortChildrenIfNeeded();
     }
 
     protected void Insert(int index, Node node)
+    {
+        PrepareToAttach(node);
+        DetachFromOldParent(node);
+
+        children.Insert(index, node);
+        _membershipStamps[node] = ++_attachCount;
+        node.Parent = this;
+        node.UpdateModelMatrix();
+        NotifyChildAdded(node);
+    }
+
+    /// <summary>
+    /// 子ノードの通知を発火中の間、そのイベントの購読者が2つ以上のときに、子ノードの増減を禁止します。
+    /// </summary>
+    internal void ThrowIfNotifying()
+    {
+        if (_notificationLockDepth > 0)
+        {
+            throw new InvalidOperationException(
+                "購読者が2つ以上のイベントの発火中に、子ノードを追加・削除することはできません。"
+            );
+        }
+    }
+
+    internal void RunWithNotificationLock(Action notify)
+    {
+        _notificationLockDepth++;
+        try
+        {
+            notify();
+        }
+        finally
+        {
+            _notificationLockDepth--;
+        }
+    }
+
+    private void PrepareToAttach(Node node)
     {
         if (node == this)
         {
@@ -152,11 +210,61 @@ public abstract class ContainableNode : Node
             );
         }
 
-        node.Parent?.Remove(node);
+        ThrowIfNotifying();
+        node.Parent?.ThrowIfNotifying();
+    }
 
-        children.Insert(index, node);
-        node.Parent = this;
-        node.UpdateModelMatrix();
+    private void DetachFromOldParent(Node node)
+    {
+        var oldParent = node.Parent;
+        if (oldParent is null)
+            return;
+
+        oldParent.Remove(node);
+        if (node.Parent is not null)
+        {
+            throw new InvalidOperationException(
+                "通知の処理で子ノードが別のコンテナに追加されたため、追加できません。"
+            );
+        }
+    }
+
+    private int IndexOfChild(Node node)
+    {
+        for (var i = 0; i < children.Count; i++)
+        {
+            if (ReferenceEquals(children[i], node))
+                return i;
+        }
+        return -1;
+    }
+
+    private void DetachChild(Node child, int startStamp)
+    {
+        if (_membershipStamps.GetValueOrDefault(child) > startStamp)
+            return;
+        var index = IndexOfChild(child);
+        if (index < 0)
+            return;
+        ThrowIfNotifying();
+        children.RemoveAt(index);
+        _membershipStamps.Remove(child);
+        child.Parent = null;
+        NotifyChildRemoved(child);
+    }
+
+    private void NotifyChildAdded(Node child)
+    {
+        if (IsDestroyed)
+            return;
+        OnChildAdded(child);
+    }
+
+    private void NotifyChildRemoved(Node child)
+    {
+        if (IsDestroyed)
+            return;
+        OnChildRemoved(child);
     }
 
     protected override void OnDestroy()

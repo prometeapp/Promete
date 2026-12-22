@@ -86,3 +86,31 @@ public class Badge : Node
 - 独自に追加した、サイズや描画範囲に影響するプロパティが変わった
 - 画像の差し替えやテキストの変更など、内容の変化でサイズが変わった
 - `Size` をオーバーライドして独自に管理していて、その値が変わった
+
+## 子ノードの追加・削除に反応する `v2.5~`
+
+子ノードを持つ独自のノードは、`ContainableNode` を継承して作成します。子ノードが追加・削除されたときに、`OnChildAdded` / `OnChildRemoved` をオーバーライドして処理できます。
+
+```csharp
+public class ItemList : ContainableNode
+{
+    protected override void OnChildAdded(Node child)
+    {
+        base.OnChildAdded(child);
+        // 追加された子ノードの処理
+    }
+
+    protected override void OnChildRemoved(Node child)
+    {
+        base.OnChildRemoved(child);
+        // 外れた子ノードの処理
+    }
+}
+```
+
+:::caution
+オーバーライドするときは、必ず `base.OnChildAdded(child)` / `base.OnChildRemoved(child)` を呼んでください。`base` を呼ばないと、`Container` の `ChildAdded` / `ChildRemoved` イベントが発生しなくなります。
+子ノードを増減するのは、`base` を呼んだあとにしてください。
+:::
+
+`ContainableNode` 自体は子ノードのイベントを公開しません。子ノードを外に見せるかどうかは、派生クラスで決めてください。外に見せる場合は、`Container` や `Container<T>` の `ChildAdded` / `ChildRemoved` を使うのが簡単です。
