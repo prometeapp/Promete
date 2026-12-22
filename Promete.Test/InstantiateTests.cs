@@ -56,6 +56,28 @@ public class InstantiateTests
     }
 
     [Fact]
+    public void Instantiate_ShouldNotCallLifecycleMethods()
+    {
+        using var app = PrometeApp.Create().BuildWithHeadless();
+        var beforeRun = app.Instantiate<LifecycleObject>();
+        LifecycleObject? duringRun = null;
+        var frames = 0;
+
+        app.Update += () =>
+        {
+            duringRun ??= app.Instantiate<LifecycleObject>();
+            if (++frames == 3)
+                app.Exit();
+        };
+
+        app.Run();
+
+        frames.Should().BeGreaterThanOrEqualTo(3);
+        beforeRun.CallCount.Should().Be(0);
+        duringRun!.CallCount.Should().Be(0);
+    }
+
+    [Fact]
     public void Instantiate_WithoutRequiredPlugin_ShouldThrow()
     {
         using var app = PrometeApp.Create().BuildWithHeadless();
@@ -91,6 +113,15 @@ public class InstantiateTests
         public bool IsDisposed { get; private set; }
 
         public void Dispose() => IsDisposed = true;
+    }
+
+    private sealed class LifecycleObject : IInitializable, IUpdatable
+    {
+        public int CallCount { get; private set; }
+
+        public void OnStart() => CallCount++;
+
+        public void OnUpdate() => CallCount++;
     }
 
     private sealed class GenericCallBackend : HeadlessBackend
