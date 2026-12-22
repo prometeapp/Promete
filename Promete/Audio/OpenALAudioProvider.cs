@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Promete.Audio.Internal;
 using Silk.NET.OpenAL;
@@ -22,7 +23,18 @@ internal sealed class OpenALAudioProvider : IAudioProvider
         return new OpenALAudioOutput(AudioDevice.Acquire(), ownsDevice: true);
     }
 
-    public async ValueTask PlayOneShotAsync(IAudioSource source, float gain, float pitch, float pan)
+    public ValueTask PlayOneShotAsync(IAudioSource source, float gain, float pitch, float pan)
+    {
+        return PlayOneShotAsync(source, gain, pitch, pan, CancellationToken.None);
+    }
+
+    public async ValueTask PlayOneShotAsync(
+        IAudioSource source,
+        float gain,
+        float pitch,
+        float pan,
+        CancellationToken cancellationToken
+    )
     {
         var frames =
             source.Frames
@@ -30,38 +42,94 @@ internal sealed class OpenALAudioProvider : IAudioProvider
                 "PlayOneShot requires AudioSource which has determined length."
             );
 
-        using var device = AudioDevice.Acquire();
-        var al = device.Al;
         var floatBuffer = new float[frames * source.Channels];
         source.FillSamples(floatBuffer, 0);
         var buffer = ToInt16Buffer(floatBuffer);
-        using var alSrc = new ALSource(al);
-        using var alBuf = new ALBuffer(al);
         var bufferFormat = GetBufferFormat(source);
+        var sampleRate = source.SampleRate;
 
-        al.BufferData(alBuf.Handle, bufferFormat, buffer, source.SampleRate);
-        al.SourceQueueBuffers(alSrc.Handle, new uint[] { alBuf.Handle });
-        al.SetSourceProperty(alSrc.Handle, SourceFloat.Gain, gain);
-        al.SetSourceProperty(alSrc.Handle, SourceFloat.Pitch, pitch);
-        var x = pan;
-        var z = MathF.Abs(pan) < 1.0f ? -MathF.Sqrt(1.0f - (pan * pan)) : 0.0f;
-        al.SetSourceProperty(alSrc.Handle, SourceVector3.Position, x, 0, z);
-        al.SetSourceProperty(alSrc.Handle, SourceBoolean.SourceRelative, true);
-        al.SetSourceProperty(alSrc.Handle, SourceFloat.MaxDistance, 1);
-        al.SetSourceProperty(alSrc.Handle, SourceFloat.ReferenceDistance, 0.5f);
+        var gate = new object();
+        var isReleased = false;
+        AudioDevice? device = null;
+        ALSource? alSrc = null;
+        ALBuffer? alBuf = null;
 
-        al.SourcePlay(alSrc.Handle);
-
-        int buffersProcessed;
-        do
+        void Release()
         {
-            al.GetSourceProperty(
-                alSrc.Handle,
-                GetSourceInteger.BuffersProcessed,
-                out buffersProcessed
-            );
-            await Task.Delay(1);
-        } while (buffersProcessed < 1);
+            lock (gate)
+            {
+                if (isReleased)
+                    return;
+
+                isReleased = true;
+                if (device is null)
+                    return;
+
+                // ソースに結び付いたバッファは、ソースを消すまで解放できない。
+                if (alSrc is { } src)
+                {
+                    device.Al.SourceStop(src.Handle);
+                    src.Dispose();
+                }
+
+                alBuf?.Dispose();
+                device.Dispose();
+            }
+        }
+
+        // 再生の準備中にキャンセルされても、解放が済むまでキャンセル側を待たせる必要がある。
+        // デバイスが開いたままプロセスが終了すると、Windows では異常終了する。
+        using var registration = cancellationToken.Register(Release);
+
+        try
+        {
+            lock (gate)
+            {
+                if (isReleased)
+                    return;
+
+                device = AudioDevice.Acquire();
+                var al = device.Al;
+                alSrc = new ALSource(al);
+                alBuf = new ALBuffer(al);
+                var srcHandle = alSrc.Value.Handle;
+                var bufHandle = alBuf.Value.Handle;
+
+                al.BufferData(bufHandle, bufferFormat, buffer, sampleRate);
+                al.SourceQueueBuffers(srcHandle, new uint[] { bufHandle });
+                al.SetSourceProperty(srcHandle, SourceFloat.Gain, gain);
+                al.SetSourceProperty(srcHandle, SourceFloat.Pitch, pitch);
+                var z = MathF.Abs(pan) < 1.0f ? -MathF.Sqrt(1.0f - (pan * pan)) : 0.0f;
+                al.SetSourceProperty(srcHandle, SourceVector3.Position, pan, 0, z);
+                al.SetSourceProperty(srcHandle, SourceBoolean.SourceRelative, true);
+                al.SetSourceProperty(srcHandle, SourceFloat.MaxDistance, 1);
+                al.SetSourceProperty(srcHandle, SourceFloat.ReferenceDistance, 0.5f);
+                al.SourcePlay(srcHandle);
+            }
+
+            while (true)
+            {
+                lock (gate)
+                {
+                    if (isReleased)
+                        return;
+
+                    device.Al.GetSourceProperty(
+                        alSrc.Value.Handle,
+                        GetSourceInteger.BuffersProcessed,
+                        out var buffersProcessed
+                    );
+                    if (buffersProcessed >= 1)
+                        return;
+                }
+
+                await Task.Delay(1);
+            }
+        }
+        finally
+        {
+            Release();
+        }
     }
 
     private static BufferFormat GetBufferFormat(IAudioSource source)

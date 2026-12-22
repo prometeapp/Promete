@@ -46,6 +46,7 @@ audio.Resume();
 - `audio.StopPlaying`<br/>停止イベント
 - `audio.Loop`<br/>ループ時イベント
 - `audio.FinishPlaying`<br/>再生終了イベント
+- `audio.Dispose()`<br/>破棄します。再生中の単発再生も止まります (`v2.5~`)
 
 ## サンプル：BGM再生とイベント
 
@@ -102,6 +103,29 @@ audio.BufferCount = 2;
 ```csharp
 console.Print($"レイテンシ: {audio.Latency:F1}ms");
 ```
+
+## 破棄と終了時の注意
+
+`AudioPlayer` は、使い終わったら `Dispose` で破棄します。
+`Dispose` を呼ばないままアプリを終了すると、Windows では異常終了する場合があります（終了コード `0xC0000409`）。次のどちらかで管理してください。
+
+- `Use<AudioPlayer>()` で DI に登録する。登録したプレイヤーは、アプリの終了時に Promete が自動で破棄します
+- `new AudioPlayer()` で自分で作る。アプリを終了する前に、自分で `audio.Dispose()` を呼びます
+
+```csharp
+var app = PrometeApp.Create()
+    .Use<AudioPlayer>()
+    .BuildWithOpenGLDesktop();
+```
+
+`Dispose` を呼ぶと、次のように動きます (`v2.5~`)。
+
+- 再生中の `PlayOneShot` と `PlayOneShotAsync` が止まります
+- 止まった `PlayOneShotAsync` の待機は、例外にならず正常に完了します
+- 再生中に `Dispose` した `PlayAsync` の待機も、正常に完了します
+- 破棄した後に `PlayOneShotAsync` を呼ぶと、`ObjectDisposedException` が投げられます。`PlayOneShot` は例外を出さず、何も再生しません
+
+これは標準の OpenAL 出力など、キャンセルに対応した `IAudioProvider` での挙動です (`v2.5~`)。キャンセルに対応していない `IAudioProvider`（ブラウザ版の `WebAudioProvider` など）では、破棄した後も単発再生は鳴り終わるまで続きます。
 
 ## ノート
 
