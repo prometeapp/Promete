@@ -205,3 +205,44 @@ container.Clear(); // 全削除
 var nodeByName = container.FirstOrDefault(n => n.Name == "PlayerSprite");
 var allSprites = container.OfType<Sprite>();
 ```
+
+## 子ノードの追加・削除を通知する `v2.5~`
+
+`Container` と `Container<T>` には、子ノードが追加・削除されたことを知らせる `ChildAdded` と `ChildRemoved` イベントがあります。
+追加された子ノードだけに処理をしたいときや、外側の一覧や表示を子ノードの増減に合わせて更新したいときに使えます。
+
+```csharp title="子ノードの増減を購読する"
+var enemies = new Container<Enemy>();
+
+enemies.ChildAdded += enemy =>
+{
+    Console.WriteLine($"敵が追加された: {enemy.Name}");
+};
+
+enemies.ChildRemoved += enemy =>
+{
+    Console.WriteLine($"敵が外れた: {enemy.Name}");
+};
+
+enemies.Add(new Enemy(texture)); // ChildAdded が呼ばれる
+```
+
+イベントは、子ノードが実際に増減したときだけ発生します。通知されるのは次の操作です。
+
+- `Add` / `AddRange` / `Insert` による追加。通知の時点で、子ノードは `Parent` がそのコンテナを指した状態になっています
+- `Remove` / `RemoveAt` による削除。通知の時点で、子ノードは `Parent` が `null` になっています
+- `Clear` による全削除。外れた子ノードの数だけ、1つずつ `ChildRemoved` が発生します
+- 別のコンテナへの付け替え。元のコンテナで `ChildRemoved` が発生し、そのあと新しいコンテナで `ChildAdded` が発生します
+- 子ノードの破棄。破棄された子ノードは次の `Update` のときにコンテナから外れ、そのとき `ChildRemoved` が発生します。`Destroy()` を呼んだ時点では通知されません
+
+コンテナに含まれない子ノードを `Remove` に渡した場合は、何も通知されず `false` が返ります。
+
+:::note
+破棄されたコンテナは、子ノードが外れても通知しません。コンテナ自身が破棄されたときは、`ChildRemoved` で後片付けされないことに注意してください。
+:::
+
+### 通知の中で子ノードを増減する
+
+`ChildAdded` や `ChildRemoved` の処理の中で、同じコンテナの子ノードを追加・削除できます。ただし、購読者が2つ以上いるイベントの発生中は、子ノードを増減すると `InvalidOperationException` が投げられます。購読者が1つだけなら問題なく増減できます。
+
+付け替えで呼ばれた `ChildRemoved` の中で、その子ノードを別のコンテナへ追加したり元のコンテナへ戻したりすると、付け替えの `Add` / `Insert` が `InvalidOperationException` を投げます。子ノードは通知の処理で入れられた場所に残ります。
