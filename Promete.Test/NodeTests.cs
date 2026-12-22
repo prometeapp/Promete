@@ -77,6 +77,131 @@ public class NodeTests
     }
 
     [Fact]
+    public void RemoveChild_ShouldClearParent()
+    {
+        // Arrange
+        var container = new Container();
+        var child = new Container();
+        container.Add(child);
+
+        // Act
+        var result = container.Remove(child);
+
+        // Assert
+        result.Should().BeTrue();
+        container.Count.Should().Be(0);
+        child.Parent.Should().BeNull();
+    }
+
+    [Fact]
+    public void RemoveNodeOfAnotherParent_ShouldKeepParent()
+    {
+        // Arrange
+        var parent = new Container();
+        var other = new Container();
+        var child = new Container();
+        parent.Add(child);
+
+        // Act
+        var result = other.Remove(child);
+
+        // Assert
+        result.Should().BeFalse();
+        parent.Count.Should().Be(1);
+        child.Parent.Should().Be(parent);
+    }
+
+    [Fact]
+    public void AddNodeWithStaleParent_ShouldMoveNode()
+    {
+        // Arrange
+        var oldParent = new DirectChildrenNode();
+        var newParent = new Container();
+        var child = new Container();
+        oldParent.AddChild(child);
+        oldParent.RemoveFromChildrenDirectly(child);
+
+        // Act
+        newParent.Add(child);
+
+        // Assert
+        newParent.Count.Should().Be(1);
+        child.Parent.Should().Be(newParent);
+    }
+
+    [Fact]
+    public void InsertNodeWithStaleParent_ShouldMoveNode()
+    {
+        // Arrange
+        var oldParent = new DirectChildrenNode();
+        var sibling = new Container();
+        var newParent = new Container { sibling };
+        var child = new Container();
+        oldParent.AddChild(child);
+        oldParent.RemoveFromChildrenDirectly(child);
+
+        // Act
+        newParent.Insert(0, child);
+
+        // Assert
+        newParent.Should().Equal(child, sibling);
+        child.Parent.Should().Be(newParent);
+    }
+
+    [Fact]
+    public void RemoveChild_WhenMovedDuringCollectionChanged_ShouldKeepNewParent()
+    {
+        // Arrange
+        var oldParent = new DirectChildrenNode();
+        var newParent = new Container();
+        var child = new Container();
+        oldParent.AddChild(child);
+        oldParent.OnChildrenChanged(() => newParent.Add(child));
+
+        // Act
+        var result = oldParent.RemoveChild(child);
+
+        // Assert
+        result.Should().BeTrue();
+        newParent.Should().Equal(child);
+        child.Parent.Should().Be(newParent);
+    }
+
+    [Fact]
+    public void Clear_WhenChildMovedDuringCollectionChanged_ShouldKeepNewParent()
+    {
+        // Arrange
+        var oldParent = new DirectChildrenNode();
+        var newParent = new Container();
+        var child = new Container();
+        oldParent.AddChild(child);
+        oldParent.OnChildrenChanged(() => newParent.Add(child));
+
+        // Act
+        oldParent.ClearChildren();
+
+        // Assert
+        newParent.Should().Equal(child);
+        child.Parent.Should().Be(newParent);
+    }
+
+    private sealed class DirectChildrenNode : ContainableNode
+    {
+        public void AddChild(Node node) => Add(node);
+
+        public void ClearChildren() => Clear();
+
+        public bool RemoveChild(Node node) => Remove(node);
+
+#pragma warning disable CS0618 // 型またはメンバーが旧型式です
+        public void RemoveFromChildrenDirectly(Node node) => children.Remove(node);
+
+        public void OnChildrenChanged(Action action) =>
+            children.CollectionChanged += (_, _) => action();
+#pragma warning restore CS0618
+    }
+
+    [Fact]
     public void PixelSnap_WithFractionalPivotOffset_ShouldRoundTranslation()
     {
         // Arrange: 奇数サイズ + 中央ピボットで 0.5px の端数が出る

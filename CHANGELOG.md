@@ -24,6 +24,10 @@
     - 再生位置を前に戻すと、曲の先頭からデコードし直すため、長い曲では時間がかかることがあります。ループ再生では起きません
 - `ContainableNode.IsTrimmable` を非推奨にしました。`Container` と `Container<T>` の `IsTrimmable` は、これまでどおり使えます (#167)
 
+#### Bug Fixes
+
+- コンテナの `Remove` に子ではないノードを渡すと、そのノードの `Parent` が外れる不具合を修正しました (#177)
+
 ### Promete.ImGui
 
 #### Features

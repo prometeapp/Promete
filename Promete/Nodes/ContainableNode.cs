@@ -143,10 +143,10 @@ public abstract class ContainableNode : Node
     protected bool Remove(Node node)
     {
         ThrowIfNotifying();
-        node.Parent = null;
         var index = IndexOfChild(node);
         if (index < 0)
             return false;
+        node.Parent = null;
         children.RemoveAt(index);
         _membershipStamps.Remove(node);
         NotifyChildRemoved(node);
@@ -220,7 +220,9 @@ public abstract class ContainableNode : Node
         if (oldParent is null)
             return;
 
-        oldParent.Remove(node);
+        if (!oldParent.Remove(node))
+            node.Parent = null;
+
         if (node.Parent is not null)
         {
             throw new InvalidOperationException(
@@ -247,9 +249,9 @@ public abstract class ContainableNode : Node
         if (index < 0)
             return;
         ThrowIfNotifying();
+        child.Parent = null;
         children.RemoveAt(index);
         _membershipStamps.Remove(child);
-        child.Parent = null;
         NotifyChildRemoved(child);
     }
 
