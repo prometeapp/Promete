@@ -1,6 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Promete.Audio.Filters;
 using Promete.Audio.Internal;
@@ -17,6 +18,7 @@ public class AudioPlayer : IDisposable
     private readonly PrometeApp? _app;
     private readonly bool _ownsOutput;
     private readonly ObservableCollection<IAudioFilter> _filters = [];
+    private readonly CancellationTokenSource _oneShotCancellation = new();
 
     private IAudioSource? _currentSource;
     private TaskCompletionSource? _playCompletion;
@@ -327,6 +329,7 @@ public class AudioPlayer : IDisposable
     /// <param name="pan">再生時のパン。</param>
     /// <param name="followsMasterGain">このプレイヤーの <see cref="Gain"/> を乗算するかどうか。デフォルトは <c>false</c>。</param>
     /// <returns>非同期操作を表すタスク。</returns>
+    /// <exception cref="ObjectDisposedException">このプレイヤーが破棄済みの場合。</exception>
     public async ValueTask PlayOneShotAsync(
         IAudioSource source,
         float gain = 1,
@@ -335,31 +338,60 @@ public class AudioPlayer : IDisposable
         bool followsMasterGain = false
     )
     {
+        if (_isDisposed)
+            throw new ObjectDisposedException(nameof(AudioPlayer));
+
         if (source.Frames is null)
             throw new ArgumentException(
                 "PlayOneShot requires AudioSource which has determined length."
             );
 
         var effectiveGain = followsMasterGain ? gain * Gain : gain;
-        await GetProvider().PlayOneShotAsync(source, effectiveGain, pitch, pan);
+        var provider = GetProvider();
+        await provider.PlayOneShotAsync(
+            source,
+            effectiveGain,
+            pitch,
+            pan,
+            _oneShotCancellation.Token
+        );
     }
 
     /// <summary>
-    ///     リソースを解放します。
+    ///     リソースを解放します。再生中の単発再生もすべて止めます。
     /// </summary>
     public void Dispose()
     {
         if (_isDisposed)
             return;
+
         _isDisposed = true;
 
-        if (_isOutputStarted)
-            _output.Stop();
-
-        if (_ownsOutput)
-            _output.Dispose();
-
-        GC.SuppressFinalize(this);
+        try
+        {
+            _oneShotCancellation.Cancel();
+        }
+        finally
+        {
+            try
+            {
+                if (_isOutputStarted)
+                    _output.Stop();
+            }
+            finally
+            {
+                try
+                {
+                    if (_ownsOutput)
+                        _output.Dispose();
+                }
+                finally
+                {
+                    _playCompletion?.TrySetResult();
+                    GC.SuppressFinalize(this);
+                }
+            }
+        }
     }
 
     private IAudioProvider GetProvider()

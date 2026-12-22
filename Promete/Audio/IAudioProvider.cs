@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Promete.Audio;
@@ -22,4 +23,26 @@ public interface IAudioProvider
     /// <param name="pan">再生時のパン。</param>
     /// <returns>再生が終わると完了するタスク。</returns>
     public ValueTask PlayOneShotAsync(IAudioSource source, float gain, float pitch, float pan);
+
+    /// <summary>
+    /// 指定した音源を、その場で 1 回だけ再生します。
+    /// キャンセルされたら再生を止め、使用中のデバイスをキャンセルの呼び出しの中で解放します。
+    /// 返したタスクは例外にせず、正常に完了させます。
+    /// </summary>
+    /// <param name="source">再生する音源。長さが確定している必要があります。</param>
+    /// <param name="gain">再生する音量。</param>
+    /// <param name="pitch">再生時のピッチ。</param>
+    /// <param name="pan">再生時のパン。</param>
+    /// <param name="cancellationToken">再生を止めるためのトークン。</param>
+    /// <returns>再生が終わるか、キャンセルされると完了するタスク。</returns>
+    public ValueTask PlayOneShotAsync(
+        IAudioSource source,
+        float gain,
+        float pitch,
+        float pan,
+        CancellationToken cancellationToken
+    )
+    {
+        return PlayOneShotAsync(source, gain, pitch, pan);
+    }
 }

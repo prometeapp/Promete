@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Promete.Audio.Internal;
 using Silk.NET.OpenAL;
@@ -22,7 +23,18 @@ internal sealed class OpenALAudioProvider : IAudioProvider
         return new OpenALAudioOutput(AudioDevice.Acquire(), ownsDevice: true);
     }
 
-    public async ValueTask PlayOneShotAsync(IAudioSource source, float gain, float pitch, float pan)
+    public ValueTask PlayOneShotAsync(IAudioSource source, float gain, float pitch, float pan)
+    {
+        return PlayOneShotAsync(source, gain, pitch, pan, CancellationToken.None);
+    }
+
+    public async ValueTask PlayOneShotAsync(
+        IAudioSource source,
+        float gain,
+        float pitch,
+        float pan,
+        CancellationToken cancellationToken
+    )
     {
         var frames =
             source.Frames
@@ -30,38 +42,16 @@ internal sealed class OpenALAudioProvider : IAudioProvider
                 "PlayOneShot requires AudioSource which has determined length."
             );
 
-        using var device = AudioDevice.Acquire();
-        var al = device.Al;
         var floatBuffer = new float[frames * source.Channels];
         source.FillSamples(floatBuffer, 0);
         var buffer = ToInt16Buffer(floatBuffer);
-        using var alSrc = new ALSource(al);
-        using var alBuf = new ALBuffer(al);
         var bufferFormat = GetBufferFormat(source);
+        var sampleRate = source.SampleRate;
 
-        al.BufferData(alBuf.Handle, bufferFormat, buffer, source.SampleRate);
-        al.SourceQueueBuffers(alSrc.Handle, new uint[] { alBuf.Handle });
-        al.SetSourceProperty(alSrc.Handle, SourceFloat.Gain, gain);
-        al.SetSourceProperty(alSrc.Handle, SourceFloat.Pitch, pitch);
-        var x = pan;
-        var z = MathF.Abs(pan) < 1.0f ? -MathF.Sqrt(1.0f - (pan * pan)) : 0.0f;
-        al.SetSourceProperty(alSrc.Handle, SourceVector3.Position, x, 0, z);
-        al.SetSourceProperty(alSrc.Handle, SourceBoolean.SourceRelative, true);
-        al.SetSourceProperty(alSrc.Handle, SourceFloat.MaxDistance, 1);
-        al.SetSourceProperty(alSrc.Handle, SourceFloat.ReferenceDistance, 0.5f);
-
-        al.SourcePlay(alSrc.Handle);
-
-        int buffersProcessed;
-        do
-        {
-            al.GetSourceProperty(
-                alSrc.Handle,
-                GetSourceInteger.BuffersProcessed,
-                out buffersProcessed
-            );
-            await Task.Delay(1);
-        } while (buffersProcessed < 1);
+        await OneShotPlayback.RunAsync(
+            () => OpenALOneShotVoice.Start(buffer, bufferFormat, sampleRate, gain, pitch, pan),
+            cancellationToken
+        );
     }
 
     private static BufferFormat GetBufferFormat(IAudioSource source)
