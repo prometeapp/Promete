@@ -1,0 +1,8 @@
+{
+  "test_cmd": "dotnet test Promete.Test/Promete.Test.csproj",
+  "diff_exclude": [
+    "Promete.Docs/pnpm-lock.yaml",
+    "Promete.Web/Generated/**",
+    "plugins/promete/skills/promete/references/**"
+  ]
+}
