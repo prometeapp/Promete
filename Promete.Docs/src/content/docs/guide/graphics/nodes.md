@@ -29,6 +29,7 @@ sidebar:
 | `NineSliceSprite` | 9スライス画像を表示 |
 | `DeformedSprite` | 4頂点を指定してテクスチャを変形して表示 (v2.4~) |
 | `Container` | 他のノードをグループ化 |
+| `Container<T>` | 子ノードの型を `T` に固定して、他のノードをグループ化 (v2.5~) |
 
 ## ノードの基本プロパティ
 

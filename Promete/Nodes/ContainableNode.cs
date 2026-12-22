@@ -19,7 +19,12 @@ public abstract class ContainableNode : Node
     protected readonly ObservableCollection<Node> children = [];
 
     private bool _isSortingRequested = true;
+
+    [Obsolete(
+        "ContainableNode.IsTrimmable は非推奨になりました。代わりに Container または Container<T> の IsTrimmable を使用してください。"
+    )]
     protected internal bool IsTrimmable;
+
     protected internal Node[] SortedChildren = [];
 #pragma warning restore SA1401
 

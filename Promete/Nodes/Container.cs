@@ -9,16 +9,17 @@ using Promete.Graphics.Rendering;
 namespace Promete.Nodes;
 
 /// <summary>
-/// 全ての <see cref="Node" /> を入れ子にできる <see cref="Node" /> です。
+/// 子ノードの型を <typeparamref name="T"/> に固定した <see cref="Node" /> です。 (v2.5~)
 /// </summary>
-public class Container : ContainableNode, IEnumerable<Node>
+public class Container<T> : ContainableNode, IEnumerable<T>
+    where T : Node
 {
     private bool _autoSize;
     private bool _isLayoutDirty;
     private bool _isLayouting;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="Container"/> class.
+    /// Initializes a new instance of the <see cref="Container{T}"/> class.
     /// Container の新しいインスタンスを初期化します。
     /// </summary>
     /// <param name="isTrimmable">範囲外に出た子ノードを描画しないかどうか。</param>
@@ -75,7 +76,7 @@ public class Container : ContainableNode, IEnumerable<Node>
     /// <summary>
     /// 範囲外に出た子ノードを描画するかどうかを取得または設定します。
     /// </summary>
-    public bool IsTrimmable
+    public new bool IsTrimmable
     {
         get => base.IsTrimmable;
         set => base.IsTrimmable = value;
@@ -85,7 +86,7 @@ public class Container : ContainableNode, IEnumerable<Node>
     /// 指定されたインデックスの子ノードを取得します。
     /// </summary>
     /// <param name="index">取得する子ノードのインデックス</param>
-    public Node this[int index] => children[index];
+    public T this[int index] => (T)children[index];
 
     internal override void Update()
     {
@@ -126,9 +127,12 @@ public class Container : ContainableNode, IEnumerable<Node>
     /// コンテナ内の子ノードを列挙するための列挙子を取得します。
     /// </summary>
     /// <returns>子ノードの列挙子</returns>
-    public IEnumerator<Node> GetEnumerator()
+    public IEnumerator<T> GetEnumerator()
     {
-        return children.GetEnumerator();
+        var enumerator = ((IEnumerable<Node>)children).GetEnumerator();
+        if (typeof(T) == typeof(Node))
+            return (IEnumerator<T>)(object)enumerator;
+        return new CastEnumerator(enumerator);
     }
 
     /// <summary>
@@ -137,7 +141,7 @@ public class Container : ContainableNode, IEnumerable<Node>
     /// <returns>子ノードの列挙子</returns>
     IEnumerator IEnumerable.GetEnumerator()
     {
-        return children.GetEnumerator();
+        return GetEnumerator();
     }
 
     /// <summary>
@@ -145,7 +149,7 @@ public class Container : ContainableNode, IEnumerable<Node>
     /// </summary>
     /// <param name="index">挿入するインデックス</param>
     /// <param name="node">挿入するノード</param>
-    public new void Insert(int index, Node node)
+    public void Insert(int index, T node)
     {
         base.Insert(index, node);
     }
@@ -163,7 +167,7 @@ public class Container : ContainableNode, IEnumerable<Node>
     /// コンテナに子ノードを追加します。
     /// </summary>
     /// <param name="node">追加するノード</param>
-    public new void Add(Node node)
+    public void Add(T node)
     {
         base.Add(node);
     }
@@ -172,7 +176,7 @@ public class Container : ContainableNode, IEnumerable<Node>
     /// コンテナに複数の子ノードを追加します。
     /// </summary>
     /// <param name="nodes">追加するノードのコレクション</param>
-    public void AddRange(IEnumerable<Node> nodes)
+    public void AddRange(IEnumerable<T> nodes)
     {
         foreach (var node in nodes)
             Add(node);
@@ -182,9 +186,9 @@ public class Container : ContainableNode, IEnumerable<Node>
     /// コンテナに複数の子ノードを追加します。
     /// </summary>
     /// <param name="nodes">追加するノード</param>
-    public void AddRange(params Node[] nodes)
+    public void AddRange(params T[] nodes)
     {
-        AddRange((IEnumerable<Node>)nodes);
+        AddRange((IEnumerable<T>)nodes);
     }
 
     /// <summary>
@@ -200,7 +204,7 @@ public class Container : ContainableNode, IEnumerable<Node>
     /// </summary>
     /// <param name="node">確認するノード</param>
     /// <returns>ノードが存在する場合は true、それ以外は false</returns>
-    public bool Contains(Node node)
+    public bool Contains(T node)
     {
         return children.Contains(node);
     }
@@ -210,7 +214,7 @@ public class Container : ContainableNode, IEnumerable<Node>
     /// </summary>
     /// <param name="node">削除するノード</param>
     /// <returns>ノードが正常に削除された場合は true、それ以外は false</returns>
-    public new bool Remove(Node node)
+    public bool Remove(T node)
     {
         return base.Remove(node);
     }
@@ -299,4 +303,26 @@ public class Container : ContainableNode, IEnumerable<Node>
     /// 回転による浮動小数点誤差で 1px 余分に大きくならないよう、わずかな誤差を許容して切り上げます。
     /// </summary>
     internal static int CeilingWithTolerance(float value) => (int)MathF.Ceiling(value - 1e-3f);
+
+    /// <summary>
+    /// 子ノードの列挙子を <typeparamref name="T"/> として見せる列挙子です。
+    /// </summary>
+    private sealed class CastEnumerator(IEnumerator<Node> inner) : IEnumerator<T>
+    {
+        public T Current => (T)inner.Current;
+
+        object IEnumerator.Current => Current;
+
+        public bool MoveNext() => inner.MoveNext();
+
+        public void Reset() => inner.Reset();
+
+        public void Dispose() => inner.Dispose();
+    }
 }
+
+/// <summary>
+/// 全ての <see cref="Node" /> を入れ子にできる <see cref="Node" /> です。
+/// </summary>
+/// <param name="isTrimmable">範囲外に出た子ノードを描画しないかどうか。</param>
+public class Container(bool isTrimmable = false) : Container<Node>(isTrimmable);
