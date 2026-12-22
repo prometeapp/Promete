@@ -148,6 +148,25 @@ public class GameScene : Scene
 
 生成する型が実行時に決まる場合は、`App.Instantiate(type, "Alice")` のように `Type` を渡します。
 
+:::caution[NativeAOT やトリミングを使う場合]
+NativeAOT やトリミングを有効にして発行すると、使われていないと判断されたコードは削除されます。
+`Instantiate<Player>()` や `Instantiate(typeof(Player))` のように型を直接書いていれば、コンストラクタは削除されません。
+
+一方、配列や `List<Type>` から取り出した `Type` を渡すと、どの型を生成するのかを発行時に判断できません。コンストラクタが削除され、実行時に `InvalidOperationException` がスローされることがあります。この場合は、発行時に `IL2062` などの警告が出ます。
+
+いくつかの型から選んで生成したいときは、`Type` の代わりに、生成する処理を並べておくと安全です。
+
+```csharp
+Func<Enemy>[] factories =
+[
+    () => App.Instantiate<Slime>(),
+    () => App.Instantiate<Dragon>(),
+];
+
+var enemy = factories[index]();
+```
+:::
+
 `Instantiate` で生成したインスタンスは、プラグインとは次の点が異なります。
 
 - 呼び出すたびに新しく生成されます。`GetPlugin<T>()` では取得できません
