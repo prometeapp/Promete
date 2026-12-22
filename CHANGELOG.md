@@ -22,6 +22,7 @@
     - `Stream` から作る場合は、コンストラクターの中でストリームを最後まで読み、閉じます
     - 再生中に `Dispose` すると、そこで再生が終わります
     - 再生位置を前に戻すと、曲の先頭からデコードし直すため、長い曲では時間がかかることがあります。ループ再生では起きません
+- `ContainableNode.IsTrimmable` を非推奨にしました。`Container` と `TypedContainer<T>` の `IsTrimmable` は、これまでどおり使えます (#167)
 
 ### Promete.ImGui
 

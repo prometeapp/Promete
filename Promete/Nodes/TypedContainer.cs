@@ -76,7 +76,7 @@ public class TypedContainer<T> : ContainableNode, IEnumerable<T>
     /// <summary>
     /// 範囲外に出た子ノードを描画するかどうかを取得または設定します。
     /// </summary>
-    public bool IsTrimmable
+    public new bool IsTrimmable
     {
         get => base.IsTrimmable;
         set => base.IsTrimmable = value;
