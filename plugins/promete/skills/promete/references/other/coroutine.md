@@ -42,7 +42,9 @@ public class MainScene(CoroutineManager coroutines, ConsoleLayer console) : Scen
 
 ## 主なAPI
 
-- `coroutines.Start(IEnumerator)`<br/>コルーチンを開始
+- `coroutines.Start(IEnumerator)`<br/>コルーチンを開始。開始のタイミングは `DefaultStartTiming` に従います
+- `coroutines.Start(IEnumerator, CoroutineStartTiming)`<br/>開始のタイミングを指定してコルーチンを開始します `(v2.5~)`
+- `coroutines.DefaultStartTiming`<br/>`Start(IEnumerator)` で使われる開始のタイミングを取得・設定します `(v2.5~)`
 - `coroutines.Stop(Coroutine)`<br/>コルーチンを停止
 - `coroutines.Clear()`<br/>全コルーチン停止
 
@@ -52,6 +54,7 @@ public class MainScene(CoroutineManager coroutines, ConsoleLayer console) : Scen
 - `Stop`メソッドが呼ばれたとき
 - ハンドルされていない例外が発生したとき
   - 例外が発生すると即座に中断され、Errorコールバックが呼び出されます
+  - ただし、`Immediate` で開始したコルーチンの一歩目で発生した例外は、`Start` からは投げられず、次に `CoroutineManager` が更新されるときに中断されてErrorコールバックが呼び出されます（詳しくは「開始のタイミング」を参照）
   - Errorコールバックが登録されていない場合、アプリケーションはクラッシュします
 - `yield break` が実行されたとき
 - シーンが切り替わったとき
@@ -71,14 +74,49 @@ public class MainScene(CoroutineManager coroutines, ConsoleLayer console) : Scen
 
 ### 開始のタイミング
 
-`Start` を呼んだ時点では、コルーチンの中の処理はまだ実行されません。最初の処理が実行されるのは、次に `CoroutineManager` がコルーチンを進めるときです。
+既定の `NextFrame` では、`Start` を呼んだ時点でコルーチンの中の処理はまだ実行されません。最初の処理が実行されるのは、次に `CoroutineManager` がコルーチンを進めるときです。
 
 - `CoroutineManager` より前に実行される処理（ノードの更新や `Scene.OnUpdate` など）から `Start` した場合は、**同じフレーム**のうちに実行されます
 - コルーチンの中や `PostUpdate` など、`CoroutineManager` がコルーチンを進め始めた後に `Start` した場合は、**次のフレーム**で実行されます
 
 `app.Update` を購読している処理から `Start` する場合は、`CoroutineManager` との[購読順](/guide/manual/plugin-system/#プラグインのインスタンス化タイミング)によって、どちらになるかが変わります。
 
-コルーチンの中で `yield return` した `IEnumerator` も内部で `Start` されるため、子のコルーチンは次のフレームから進みます。
+コルーチンの中で `yield return` した `IEnumerator`（子のコルーチン）は、親と同じタイミングで開始されます。親が `NextFrame` なら子も次のフレームから進みます。親が `Immediate` なら、子の最初の `yield return` までその場で進みます。子が一歩目で終わっても、親の再開は次のフレームの更新になります。
+
+#### Immediate `v2.5~`
+
+`CoroutineStartTiming.Immediate` を指定すると、`Start` を呼んだその場で最初の処理を実行し、最初の `yield return` まで進めます。`Start` から戻った時点では、コルーチンは最初の `yield return` で待っている状態になります。
+
+開始と最初の処理の間に1フレームの隙間を作りたくない場面に向いています。たとえば、UI を開くと同時に操作を抑制したい場合です。
+
+1回だけ指定する場合は、`Start` の第2引数に渡します。
+
+```csharp
+coroutines.Start(MyCoroutine(), CoroutineStartTiming.Immediate);
+```
+
+アプリ全体の既定を変える場合は、初期化コードで `DefaultStartTiming` を設定します。設定した後の `Start(IEnumerator)` に効きます。個別に指定した `Start` は、既定より優先されます。
+
+```csharp
+using Promete;
+using Promete.Coroutines;
+using Promete.GLDesktop;
+
+var app = PrometeApp.Create()
+    .Use<CoroutineManager>()
+    .BuildWithOpenGLDesktop();
+
+app.GetPlugin<CoroutineManager>().DefaultStartTiming = CoroutineStartTiming.Immediate;
+
+return app.Run<MainScene>();
+```
+
+`Immediate` の動きで注意する点は次のとおりです。
+
+- 一歩目で終わった場合は、`Start` から戻った時点で完了しています。`IsRunning` は `false` になり、`Then` を登録した瞬間にそのコールバックが1度だけ呼ばれます
+- 一歩目で例外が出た場合は、`Start` からは投げられません。例外は次に `CoroutineManager` が更新されるときに `Error` コールバックへ渡されます。`Start` が更新より前に呼ばれた場合は、同じフレームの更新で渡されることもあります。`Error` が登録されていなければ、そのときの更新から例外が投げられ、アプリケーションはクラッシュします
+- 2歩目以降は、どこから開始しても次のフレームから進みます
+- v2 の既定は `NextFrame` です。v3 では既定を `Immediate` にする予定で、`NextFrame` は当面残します
 
 ### 待機中の動き
 
@@ -111,5 +149,5 @@ coroutines
     .Error(ex => Console.WriteLine($"例外発生: {ex.Message}"));
 ```
 
-- `Then(Action)`<br/>コルーチンが正常終了したときに実行されます
+- `Then(Action)`<br/>コルーチンが正常終了したときに実行されます。`Immediate` で開始し、一歩目で終わったコルーチンでは、`Then` を登録した瞬間に実行されます `(v2.5~)`
 - `Error(Action<Exception>)`<br/>コルーチン内で例外が発生したときに実行されます

@@ -186,6 +186,11 @@ public sealed class PrometeApp : IDisposable
     internal IAudioProvider AudioProvider { get; private set; } = null!;
 
     /// <summary>
+    /// 現在のフレームの通し番号を取得します。<see cref="OnUpdate"/> を呼び出すたびに 1 増えます。
+    /// </summary>
+    internal long FrameIndex { get; private set; }
+
+    /// <summary>
     /// Promete アプリケーションを作成します。
     /// </summary>
     /// <returns></returns>
@@ -564,6 +569,7 @@ public sealed class PrometeApp : IDisposable
     /// <remarks>アプリケーションから直接呼び出さないでください。</remarks>
     public void OnUpdate()
     {
+        FrameIndex++;
         PreUpdate?.Invoke();
 
         // 前のフレームでエンキューされたアクションを実行

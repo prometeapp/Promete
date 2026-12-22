@@ -74,3 +74,6 @@ Thumbs.db
 
 # npm lockfile (this repo uses pnpm)
 package-lock.json
+
+# tasque-loop
+.tasque/

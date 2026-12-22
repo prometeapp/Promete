@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Runtime.ExceptionServices;
 
 namespace Promete.Coroutines;
 
@@ -12,14 +13,16 @@ public class Coroutine : YieldInstruction
     private readonly IEnumerator _runningAction;
     private bool _isExecuting;
     private bool _needsDisposal;
+    private bool _isDisposed;
 
 #pragma warning disable SA1401 // Fields should be private (internal field is intentionally exposed; see code review backlog)
     internal bool IsKeepAlive;
 #pragma warning restore SA1401
 
-    internal Coroutine(IEnumerator runningAction)
+    internal Coroutine(IEnumerator runningAction, CoroutineStartTiming startTiming)
     {
         _runningAction = runningAction;
+        StartTiming = startTiming;
     }
 
     /// <summary>
@@ -42,6 +45,16 @@ public class Coroutine : YieldInstruction
 
     internal object? Current => _runningAction.Current;
 
+    internal CoroutineStartTiming StartTiming { get; }
+
+    internal long StartFrame { get; set; } = -1;
+
+    internal ExceptionDispatchInfo? PendingError { get; set; }
+
+    internal bool CompletedOnStart { get; set; }
+
+    internal Coroutine? FirstStepChild { get; set; }
+
     internal void Start()
     {
         IsRunning = true;
@@ -57,8 +70,16 @@ public class Coroutine : YieldInstruction
         }
         else
         {
-            (_runningAction as IDisposable)?.Dispose();
+            DisposeRunningAction();
         }
+    }
+
+    internal void DisposeRunningAction()
+    {
+        if (_isDisposed)
+            return;
+        _isDisposed = true;
+        (_runningAction as IDisposable)?.Dispose();
     }
 
     /// <summary>
@@ -67,6 +88,12 @@ public class Coroutine : YieldInstruction
     /// <returns></returns>
     public Coroutine Then(Action callback)
     {
+        if (CompletedOnStart)
+        {
+            callback();
+            return this;
+        }
+
         ThenAction = callback;
         return this;
     }
@@ -88,6 +115,7 @@ public class Coroutine : YieldInstruction
     public Coroutine KeepAlive(bool keepAlive = true)
     {
         IsKeepAlive = keepAlive;
+        FirstStepChild?.KeepAlive(keepAlive);
         return this;
     }
 
@@ -103,7 +131,7 @@ public class Coroutine : YieldInstruction
             _isExecuting = false;
             if (_needsDisposal)
             {
-                (_runningAction as IDisposable)?.Dispose();
+                DisposeRunningAction();
                 _needsDisposal = false;
             }
         }
