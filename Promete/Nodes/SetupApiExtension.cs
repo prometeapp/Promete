@@ -118,6 +118,31 @@ public static class SetupApiExtension
     }
 
     /// <summary>
+    /// 型付きコンテナに子ノードを追加します (v2.5~)
+    /// </summary>
+    /// <returns></returns>
+    public static TypedContainer<T> Children<T>(this TypedContainer<T> node, params T[] children)
+        where T : Node
+    {
+        node.AddRange(children);
+        return node;
+    }
+
+    /// <summary>
+    /// 型付きコンテナに子ノードのコレクションを追加します (v2.5~)
+    /// </summary>
+    /// <returns></returns>
+    public static TypedContainer<T> Children<T>(
+        this TypedContainer<T> node,
+        IEnumerable<T> children
+    )
+        where T : Node
+    {
+        node.AddRange(children);
+        return node;
+    }
+
+    /// <summary>
     /// ノードのZ軸インデックスを設定します
     /// </summary>
     /// <returns></returns>
