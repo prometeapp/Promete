@@ -13,6 +13,8 @@
 - 子ノードの型を `T` に固定できる `Container<T>` を追加しました (#167)
     - `Container` と同じ描画・トリム・`AutoSize` の動作です。`T` 以外のノードを追加するとコンパイルエラーになります
     - Setup API の `.Children(...)` でも使えます
+- DI に登録していないクラスを、コンストラクタ注入で生成する `PrometeApp.Instantiate` を追加しました (#181)
+    - プラグイン以外のコンストラクタ引数は、`app.Instantiate<Foo>("bar")` のように渡せます
 
 #### Enhancements
 
