@@ -31,7 +31,7 @@ public sealed class PrometeApp : IDisposable
     private readonly ConcurrentQueue<Action> _nextFrameQueue = new();
     private static PrometeApp? _current;
 
-    private readonly List<Type> _pluginTypes;
+    private readonly List<PluginRegistration> _plugins;
     private readonly Stack<Scene> _sceneStack = new();
 
     private readonly ServiceCollection _services;
@@ -48,14 +48,14 @@ public sealed class PrometeApp : IDisposable
 
     private PrometeApp(
         ServiceCollection services,
-        List<Type> pluginTypes,
+        List<PluginRegistration> plugins,
         List<Assembly> sceneAssemblies
     )
     {
         _mainThread = Thread.CurrentThread;
 
         _services = services;
-        _pluginTypes = pluginTypes;
+        _plugins = plugins;
         RegisterAllScenes(sceneAssemblies);
         services.AddSingleton(this);
         services.AddSingleton<FrameBufferManager>();
@@ -571,15 +571,18 @@ public sealed class PrometeApp : IDisposable
     public void OnStart()
     {
         // プラグインのインスタンスを取得し、インターフェース実装によって分類
-        foreach (
-            var instance in _pluginTypes.Select(type => _provider.GetService(type)).OfType<object>()
-        )
+        var classified = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        foreach (var (serviceType, isDisposedByProvider) in _plugins)
         {
+            // 同じインスタンスが複数の型で登録されていることがある
+            if (_provider.GetService(serviceType) is not { } instance || !classified.Add(instance))
+                continue;
+
             if (instance is IInitializable initializable)
                 _initializablePlugins.Add(initializable);
             if (instance is IUpdatable updatable)
                 _updatablePlugins.Add(updatable);
-            if (instance is IDisposable disposable)
+            if (instance is IDisposable disposable && !isDisposedByProvider)
                 _disposablePlugins.Add(disposable);
         }
 
@@ -771,6 +774,13 @@ public sealed class PrometeApp : IDisposable
     }
 
     /// <summary>
+    /// 特別なインターフェイスを実装したプラグインの登録情報。
+    /// </summary>
+    /// <param name="ServiceType">DI に登録した型。</param>
+    /// <param name="IsDisposedByProvider">破棄をサービスプロバイダだけに任せるかどうか。</param>
+    private readonly record struct PluginRegistration(Type ServiceType, bool IsDisposedByProvider);
+
+    /// <summary>
     /// シーンを使用せずにアプリケーションを実行する際に使用されるデフォルトの空のシーン。
     /// </summary>
     [IgnoredScene]
@@ -788,7 +798,7 @@ public sealed class PrometeApp : IDisposable
             typeof(IDisposable),
         ];
 
-        private readonly List<Type> _pluginTypes = [];
+        private readonly List<PluginRegistration> _plugins = [];
         private readonly List<Assembly> _sceneAssemblies = [];
         private readonly ServiceCollection _services;
 
@@ -842,7 +852,7 @@ public sealed class PrometeApp : IDisposable
             where T : class
         {
             _services.AddSingleton<T>();
-            CheckAndAddPluginTypes(typeof(T));
+            CheckAndAddPlugin(typeof(T), typeof(T), isDisposedByProvider: false);
             return this;
         }
 
@@ -872,7 +882,7 @@ public sealed class PrometeApp : IDisposable
             ArgumentNullException.ThrowIfNull(instance);
 
             _services.AddSingleton(instance);
-            CheckAndAddPluginTypes(instance.GetType());
+            CheckAndAddPlugin(typeof(TPlugin), instance.GetType(), isDisposedByProvider: false);
             return this;
         }
 
@@ -884,7 +894,7 @@ public sealed class PrometeApp : IDisposable
             where TImpl : class, TPlugin
         {
             _services.AddSingleton<TPlugin, TImpl>();
-            CheckAndAddPluginTypes(typeof(TImpl));
+            CheckAndAddPlugin(typeof(TPlugin), typeof(TImpl), isDisposedByProvider: true);
             return this;
         }
 
@@ -892,7 +902,7 @@ public sealed class PrometeApp : IDisposable
             where T : BackendBase, new()
         {
             _services.TryAddSingleton<RenderCommandQueue>();
-            var app = new PrometeApp(_services, _pluginTypes, _sceneAssemblies);
+            var app = new PrometeApp(_services, _plugins, _sceneAssemblies);
             app.RegisterBackend(new T(), opts ?? WindowOptions.Default);
             return app;
         }
@@ -900,11 +910,18 @@ public sealed class PrometeApp : IDisposable
         /// <summary>
         /// プラグインが特殊なインターフェイスを実装しているかどうかを確認し、そうであればリストに追加します。
         /// </summary>
-        private void CheckAndAddPluginTypes(Type t)
+        private void CheckAndAddPlugin(
+            Type serviceType,
+            Type implementationType,
+            bool isDisposedByProvider
+        )
         {
-            if (SpecializedPluginInterfaceTypes.Any(t.IsAssignableTo))
+            // 同じ型で登録し直した場合、DI から取り出せるのは最後の登録だけになる
+            _plugins.RemoveAll(plugin => plugin.ServiceType == serviceType);
+
+            if (SpecializedPluginInterfaceTypes.Any(implementationType.IsAssignableTo))
             {
-                _pluginTypes.Add(t);
+                _plugins.Add(new PluginRegistration(serviceType, isDisposedByProvider));
             }
         }
     }

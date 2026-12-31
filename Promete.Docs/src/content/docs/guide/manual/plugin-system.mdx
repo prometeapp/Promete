@@ -243,7 +243,7 @@ public class SettingsScene(GameSettings settings, Keyboard keyboard) : Scene
 実行順に依存する処理は、1つのプラグインにまとめるのが安全です。
 
 :::caution
-`Use<TPlugin, TImpl>()` のようにインターフェイスと実装を分けて登録した場合、現在は `TImpl` が特別なインターフェイスを実装していても、`OnStart`・`OnUpdate`・`Dispose` はこの仕組みでは呼び出されません。`OnStart` や `OnUpdate` を使うプラグインは `Use<T>()` で登録してください。
+v2.4 以前では、`Use<TPlugin, TImpl>()` や `Use<TPlugin>(instance)` で実装とは別の型として登録すると、特別なインターフェイスを実装していても `OnStart` や `OnUpdate` が呼び出されません。v2.4 以前で `OnStart` や `OnUpdate` を使うプラグインは、`Use<T>()` で登録してください。
 :::
 
 ## 特別なインターフェイス

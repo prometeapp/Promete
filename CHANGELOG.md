@@ -29,6 +29,9 @@
 #### Bug Fixes
 
 - コンテナの `Remove` に子ではないノードを渡すと、そのノードの `Parent` が外れる不具合を修正しました (#177)
+- `Use<TPlugin, TImpl>()` や `Use<TPlugin>(instance)` で実装とは別の型として登録したプラグインの、`IInitializable.OnStart` と `IUpdatable.OnUpdate` が呼ばれない不具合を修正しました
+    - 実装が `IDisposable` の場合、`Use<TPlugin>(instance)` で渡したインスタンスの `Dispose` も、アプリの終了時に呼ばれるようになります
+- 同じプラグインを重ねて `Use` すると、`OnStart` や `OnUpdate` が登録した回数だけ呼ばれる不具合を修正しました
 
 ### Promete.ImGui
 
