@@ -45,6 +45,8 @@ public sealed class PrometeApp : IDisposable
 
     private IScreenBlitter _screenBlitter;
     private int _statusCode;
+    private bool _isUpdating;
+    private bool _isRendering;
 
     private PrometeApp(
         ServiceCollection services,
@@ -598,33 +600,52 @@ public sealed class PrometeApp : IDisposable
     /// <summary>
     /// フレームを更新します。バックエンドから、<see cref="OnStart"/> が完了したあとにフレームごとに呼び出されます。
     /// </summary>
-    /// <remarks>アプリケーションから直接呼び出さないでください。</remarks>
+    /// <remarks>
+    /// アプリケーションから直接呼び出さないでください。
+    /// 更新または描画の最中に呼び出した場合は、何もしません。
+    /// </remarks>
     public void OnUpdate()
     {
-        FrameIndex++;
-        PreUpdate?.Invoke();
+        // GLFW は、更新や描画の最中でも OS の再描画要求を受けて次のフレームを呼び出すことがある
+        // (macOS で WindowState を変えたときなど)
+        if (_isUpdating || _isRendering)
+            return;
 
-        // 前のフレームでエンキューされたアクションを実行
-        ProcessNextFrameQueue();
+        _isUpdating = true;
+        try
+        {
+            FrameIndex++;
+            PreUpdate?.Invoke();
 
-        // プラグインの更新
-        foreach (var plugin in _updatablePlugins)
-            plugin.OnUpdate();
+            // 前のフレームでエンキューされたアクションを実行
+            ProcessNextFrameQueue();
 
-        UpdateNode(GlobalBackground);
-        if (Root != null)
-            UpdateNode(Root);
-        UpdateNode(GlobalForeground);
-        _currentScene?.OnUpdate();
-        Update?.Invoke();
+            // プラグインの更新
+            foreach (var plugin in _updatablePlugins)
+                plugin.OnUpdate();
 
-        PostUpdate?.Invoke();
+            UpdateNode(GlobalBackground);
+            if (Root != null)
+                UpdateNode(Root);
+            UpdateNode(GlobalForeground);
+            _currentScene?.OnUpdate();
+            Update?.Invoke();
+
+            PostUpdate?.Invoke();
+        }
+        finally
+        {
+            _isUpdating = false;
+        }
     }
 
     /// <summary>
     /// フレームをレンダリングします。バックエンドから、<see cref="OnStart"/> が完了したあとにフレームごとに呼び出されます。
     /// </summary>
-    /// <remarks>アプリケーションから直接呼び出さないでください。</remarks>
+    /// <remarks>
+    /// アプリケーションから直接呼び出さないでください。
+    /// 描画の最中に呼び出した場合は、何もしません。
+    /// </remarks>
     public void OnRender()
     {
         if (_renderCommandQueue == null)
@@ -632,34 +653,47 @@ public sealed class PrometeApp : IDisposable
             throw new InvalidOperationException("コマンドキューが登録されていません。");
         }
 
-        GlyphAtlas.TrimIfNeeded();
+        if (_isRendering)
+            return;
 
-        var queue = _renderCommandQueue;
-        var ctx = new RenderContext
+        _isRendering = true;
+        try
         {
-            WindowSize = View.Size,
-            WindowScale = View.Scale,
-            ActualWidth = View.ActualWidth,
-            ActualHeight = View.ActualHeight,
-        };
+            GlyphAtlas.TrimIfNeeded();
 
-        using (
-            _screenBlitter.ScreenRenderTexture.BeginCaptureWithStraightClearColor(BackgroundColor)
-        )
-        {
-            queue.Clear();
-            PreRender?.Invoke();
-            CollectNode(GlobalBackground, queue, ctx);
-            if (Root != null)
-                CollectNode(Root, queue, ctx);
-            CollectNode(GlobalForeground, queue, ctx);
-            Render?.Invoke();
+            var queue = _renderCommandQueue;
+            var ctx = new RenderContext
+            {
+                WindowSize = View.Size,
+                WindowScale = View.Scale,
+                ActualWidth = View.ActualWidth,
+                ActualHeight = View.ActualHeight,
+            };
 
-            queue.ProcessAndFlush();
+            using (
+                _screenBlitter.ScreenRenderTexture.BeginCaptureWithStraightClearColor(
+                    BackgroundColor
+                )
+            )
+            {
+                queue.Clear();
+                PreRender?.Invoke();
+                CollectNode(GlobalBackground, queue, ctx);
+                if (Root != null)
+                    CollectNode(Root, queue, ctx);
+                CollectNode(GlobalForeground, queue, ctx);
+                Render?.Invoke();
+
+                queue.ProcessAndFlush();
+            }
+
+            _screenBlitter.BlitToScreen(PostProcessMaterials);
+            PostRender?.Invoke();
         }
-
-        _screenBlitter.BlitToScreen(PostProcessMaterials);
-        PostRender?.Invoke();
+        finally
+        {
+            _isRendering = false;
+        }
     }
 
     /// <summary>
