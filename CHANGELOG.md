@@ -37,6 +37,12 @@
 - ゲーム画面を ImGui のウィンドウの中に表示する `ImGuiGameView` を追加しました
     - OpenGL デスクトップバックエンドで動作します
 
+### Promete.Vulkan.Validation
+
+#### Bug Fixes
+
+- Promete 2.5 と組み合わせたとき、終了時にデバッグメッセンジャーが破棄されずに残らないようにしました
+
 ## Promete 2.4.0
 
 レイアウト用のコンテナ (`StackContainer`、`Container.AutoSize`)、自由に変形できる `DeformedSprite`、ノードの合成モード (`BlendMode`)、実行中に切り替えられる VSync などを追加しました。
