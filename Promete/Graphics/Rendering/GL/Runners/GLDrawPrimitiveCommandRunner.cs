@@ -74,6 +74,7 @@ public class GLDrawPrimitiveCommandRunner(IGameView view) : CommandRunner<DrawPr
     )
     {
         PrometeApp.Current.ThrowIfNotMainThread();
+        material?.Shader.ThrowIfSpriteShaderUsedFor("Shape");
         if (worldVertices.Length == 0)
             return;
 

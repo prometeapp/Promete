@@ -1,4 +1,5 @@
 using System;
+using Promete.Graphics.Rendering;
 
 namespace Promete.Graphics;
 
@@ -6,6 +7,7 @@ namespace Promete.Graphics;
 /// カスタムシェーダープログラムを表します。
 /// <see cref="Create"/> でビルダーを生成し、<see cref="Vertex"/>・<see cref="Fragment"/> で
 /// ソースコードを設定した後、<see cref="Compile"/> でコンパイルしてください。
+/// スプライト用のシェーダーは、<see cref="CreateSprite"/> で作れます (v2.5~)。
 /// </summary>
 /// <remarks>
 /// <see cref="Compile"/> はメインスレッド上かつ GL コンテキストが有効な状態
@@ -32,14 +34,49 @@ public sealed class ShaderProgram : IDisposable
     /// </summary>
     public bool PremultipliedOutput { get; private set; }
 
+    /// <summary>
+    /// <see cref="CreateSprite"/> に渡した GLSL のソースコードを取得します (v2.5~)。
+    /// スプライト用のシェーダーでない場合は null です。
+    /// </summary>
+    public string? SpriteEffectSource { get; private init; }
+
+    /// <summary>
+    /// スプライト用のシェーダーが、元の絵の上下左右に広げて描くテクセル数を取得します (v2.5~)。
+    /// </summary>
+    public int SpritePadding { get; private init; }
+
     /// <summary>新しい <see cref="ShaderProgram"/> ビルダーを生成します。</summary>
     /// <returns></returns>
     public static ShaderProgram Create() => new();
+
+    /// <summary>
+    /// スプライト用のシェーダーのビルダーを、フラグメント側の処理だけから生成します (v2.5~)。
+    /// </summary>
+    /// <param name="effectSource">
+    /// <c>vec4 effect(vec2 uv)</c> 関数と、使用する uniform の宣言を含む GLSL のソースコード。
+    /// </param>
+    /// <param name="padding">元の絵の上下左右に広げて描くテクセル数。</param>
+    /// <returns></returns>
+    public static ShaderProgram CreateSprite(string effectSource, int padding = 0)
+    {
+        ArgumentNullException.ThrowIfNull(effectSource);
+        ArgumentOutOfRangeException.ThrowIfNegative(padding);
+
+        return new ShaderProgram
+        {
+            SpriteEffectSource = effectSource,
+            SpritePadding = padding,
+            VertexShaderSource = SpriteShaderSource.BuildVertex(padding),
+            FragmentShaderSource = SpriteShaderSource.BuildFragment(effectSource),
+            PremultipliedOutput = true,
+        };
+    }
 
     /// <summary>頂点シェーダーのソースコードを設定します。</summary>
     /// <returns></returns>
     public ShaderProgram Vertex(string source)
     {
+        ThrowIfSpriteShader();
         VertexShaderSource = source;
         return this;
     }
@@ -48,6 +85,7 @@ public sealed class ShaderProgram : IDisposable
     /// <returns></returns>
     public ShaderProgram Fragment(string source)
     {
+        ThrowIfSpriteShader();
         FragmentShaderSource = source;
         return this;
     }
@@ -59,6 +97,7 @@ public sealed class ShaderProgram : IDisposable
     /// <returns></returns>
     public ShaderProgram WithPremultipliedOutput(bool value = true)
     {
+        ThrowIfSpriteShader();
         PremultipliedOutput = value;
         return this;
     }
@@ -85,4 +124,24 @@ public sealed class ShaderProgram : IDisposable
 
     /// <summary>GPU リソースを解放します。</summary>
     public void Dispose() => _onDispose?.Invoke(this);
+
+    /// <summary>
+    /// スプライト用のシェーダーである場合に、対応していない描画対象であることを示す例外をスローします。
+    /// </summary>
+    /// <param name="target">描画対象の名前。</param>
+    internal void ThrowIfSpriteShaderUsedFor(string target)
+    {
+        if (SpriteEffectSource is not null)
+            throw new NotSupportedException(
+                $"ShaderProgram.CreateSprite で作ったシェーダーは {target} では使えません。"
+            );
+    }
+
+    private void ThrowIfSpriteShader()
+    {
+        if (SpriteEffectSource is not null)
+            throw new InvalidOperationException(
+                "ShaderProgram.CreateSprite で作ったシェーダーには、Vertex・Fragment・WithPremultipliedOutput を使えません。"
+            );
+    }
 }

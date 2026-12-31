@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Drawing;
 using System.Numerics;
 using Silk.NET.OpenGL;
 
@@ -13,6 +14,8 @@ internal static class GLMaterialApplier
 {
     private static readonly Dictionary<(int programHandle, string name), int> _locationCache =
         new();
+
+    private static readonly UniformWarnings _warnings = new();
 
     /// <summary>
     /// Uniform のロケーションをキャッシュ付きで取得します。
@@ -52,7 +55,11 @@ internal static class GLMaterialApplier
         {
             var loc = GetLocation(gl, program, name);
             if (loc < 0)
+            {
+                _warnings.WarnNotFound((int)program, name);
                 continue;
+            }
+
             switch (value)
             {
                 case float f:
@@ -76,6 +83,9 @@ internal static class GLMaterialApplier
                 case Vector4 v4:
                     gl.Uniform4(loc, v4.X, v4.Y, v4.Z, v4.W);
                     break;
+                case Color c:
+                    gl.Uniform4(loc, c.R / 255f, c.G / 255f, c.B / 255f, c.A / 255f);
+                    break;
                 case Matrix4x4 m:
                     gl.UniformMatrix4(loc, 1, false, (float*)&m);
                     break;
@@ -84,6 +94,9 @@ internal static class GLMaterialApplier
                     gl.BindTexture(TextureTarget.Texture2D, (uint)t.Handle);
                     gl.Uniform1(loc, textureSlot);
                     textureSlot++;
+                    break;
+                default:
+                    _warnings.WarnUnsupportedType((int)program, name, value);
                     break;
             }
         }
@@ -101,5 +114,6 @@ internal static class GLMaterialApplier
                 keysToRemove.Add(key);
         foreach (var key in keysToRemove)
             _locationCache.Remove(key);
+        _warnings.Forget(programHandle);
     }
 }

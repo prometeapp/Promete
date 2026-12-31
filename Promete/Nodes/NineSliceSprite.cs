@@ -1,3 +1,4 @@
+using System;
 using System.Drawing;
 using Promete.Graphics;
 using Promete.Graphics.Rendering;
@@ -22,6 +23,11 @@ public class NineSliceSprite(Texture9Sliced texture, Color? tintColor = default)
 
     public override void Collect(RenderCommandQueue queue, RenderContext ctx)
     {
+        if (Material?.Shader.SpritePadding > 0)
+            throw new NotSupportedException(
+                "padding を指定したスプライト用のシェーダーは NineSliceSprite では使えません。"
+            );
+
         var left = Texture.TopLeft.Size.X;
         var right = Texture.TopRight.Size.X;
         var top = Texture.TopLeft.Size.Y;

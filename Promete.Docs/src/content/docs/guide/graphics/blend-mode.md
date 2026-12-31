@@ -77,13 +77,14 @@ Promete の標準シェーダーは、この形式で出力します。
 [マテリアル](/guide/graphics/shader) を設定したノードにも合成モードを使えます。
 このとき、シェーダーがどの形式で色を出力するかによって、合成の正確さが変わります。
 
-- 既定では、カスタムシェーダーは **ストレートアルファ**（RGB にアルファを掛けていない色）を出力するものとして扱われます
+- `ShaderProgram.CreateSprite()` (v2.5~) で作ったシェーダーは、すべての合成モードが正確に合成されます
+- `ShaderProgram.Create()` で作ったシェーダーは、既定では **ストレートアルファ**（RGB にアルファを掛けていない色）を出力するものとして扱われます
   - `Normal`・`Add`・`Subtract` は正確に合成されます
   - `Multiply`・`Screen` は正しく合成されません。透明な部分でも描画先の色が変わり、透明な部分の RGB によっては、明るくなったり黒く抜けたりします
 - シェーダーが premultiplied alpha を出力する場合は、`WithPremultipliedOutput()` で指定してください。すべての合成モードが正確に合成されます
 
 :::caution
-カスタムシェーダーで `Multiply`・`Screen` を使う場合は、シェーダーを premultiplied alpha の出力に書き換え、`WithPremultipliedOutput()` を指定してください。
+`ShaderProgram.Create()` で作ったシェーダーで `Multiply`・`Screen` を使う場合は、シェーダーを premultiplied alpha の出力に書き換え、`WithPremultipliedOutput()` を指定してください。
 :::
 
 ```csharp
