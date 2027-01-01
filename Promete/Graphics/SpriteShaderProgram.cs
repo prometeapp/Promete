@@ -5,7 +5,7 @@ using Promete.Graphics.Rendering;
 namespace Promete.Graphics;
 
 /// <summary>
-/// フラグメント側の処理だけで書ける、スプライト用のシェーダープログラムを表します (v2.5~)。
+/// フラグメント側の処理だけで書ける、スプライト用のシェーダープログラムを表します。
 /// <see cref="Create"/> でビルダーを生成し、<see cref="Effect"/> でソースコードを設定した後、
 /// <see cref="Compile"/> でコンパイルしてください。
 /// </summary>

@@ -1,5 +1,4 @@
 using System;
-using Promete.Graphics.Rendering;
 
 namespace Promete.Graphics;
 
@@ -7,7 +6,6 @@ namespace Promete.Graphics;
 /// カスタムシェーダープログラムを表します。
 /// <see cref="Create"/> でビルダーを生成し、<see cref="Vertex"/>・<see cref="Fragment"/> で
 /// ソースコードを設定した後、<see cref="Compile"/> でコンパイルしてください。
-/// スプライト用のシェーダーは、<see cref="SpriteShaderProgram"/> で作れます (v2.5~)。
 /// </summary>
 /// <remarks>
 /// <see cref="Compile"/> はメインスレッド上かつ GL コンテキストが有効な状態
