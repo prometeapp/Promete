@@ -46,7 +46,6 @@ public sealed class PrometeApp : IDisposable
     private IScreenBlitter _screenBlitter;
     private int _statusCode;
     private bool _isUpdating;
-    private bool _isRendering;
 
     private PrometeApp(
         ServiceCollection services,
@@ -188,9 +187,14 @@ public sealed class PrometeApp : IDisposable
     internal IAudioProvider AudioProvider { get; private set; } = null!;
 
     /// <summary>
-    /// 現在のフレームの通し番号を取得します。<see cref="OnUpdate"/> を呼び出すたびに 1 増えます。
+    /// 現在のフレームの通し番号を取得します。フレームを更新するたびに 1 増えます。
     /// </summary>
     internal long FrameIndex { get; private set; }
+
+    /// <summary>
+    /// フレームをレンダリングしている最中かどうかを取得します。
+    /// </summary>
+    internal bool IsRendering { get; private set; }
 
     /// <summary>
     /// Promete アプリケーションを作成します。
@@ -608,7 +612,7 @@ public sealed class PrometeApp : IDisposable
     {
         // GLFW は、更新や描画の最中でも OS の再描画要求を受けて次のフレームを呼び出すことがある
         // (macOS で WindowState を変えたときなど)
-        if (_isUpdating || _isRendering)
+        if (_isUpdating || IsRendering)
             return;
 
         _isUpdating = true;
@@ -653,10 +657,10 @@ public sealed class PrometeApp : IDisposable
             throw new InvalidOperationException("コマンドキューが登録されていません。");
         }
 
-        if (_isRendering)
+        if (IsRendering)
             return;
 
-        _isRendering = true;
+        IsRendering = true;
         try
         {
             GlyphAtlas.TrimIfNeeded();
@@ -692,7 +696,7 @@ public sealed class PrometeApp : IDisposable
         }
         finally
         {
-            _isRendering = false;
+            IsRendering = false;
         }
     }
 

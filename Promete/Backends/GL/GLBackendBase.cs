@@ -75,7 +75,7 @@ public abstract class GLBackendBase : BackendBase
     }
 
     /// <summary>
-    /// 画面を背景色でクリアし、フレームをレンダリングします。
+    /// 画面を背景色でクリアし、フレームをレンダリングします。レンダリングの最中に呼び出した場合は、何もしません。
     /// </summary>
     /// <param name="app">アプリケーション。</param>
     /// <exception cref="InvalidOperationException"><see cref="OnGLContextCreated"/> が呼び出されていない。</exception>
@@ -86,6 +86,9 @@ public abstract class GLBackendBase : BackendBase
             ?? throw new InvalidOperationException(
                 "GL のコンテキストが設定されていません。OnGLContextCreated を先に呼び出してください。"
             );
+        if (app.IsRendering)
+            return;
+
         gl.ClearColor(app.BackgroundColor);
         gl.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
         app.OnRender();
