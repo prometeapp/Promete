@@ -6,7 +6,7 @@ using Promete.Nodes;
 namespace Promete.Test;
 
 /// <summary>
-/// <see cref="ShaderProgram.CreateSprite"/> のテスト。
+/// <see cref="SpriteShaderProgram"/> のテスト。
 /// </summary>
 public class SpriteShaderTests
 {
@@ -15,9 +15,9 @@ public class SpriteShaderTests
     [Fact]
     public void effect関数を埋め込んだGLSLを組み立てる()
     {
-        var shader = ShaderProgram.CreateSprite(Effect);
+        var shader = SpriteShaderProgram.Create().Effect(Effect);
 
-        shader.SpriteEffectSource.Should().Be(Effect);
+        shader.EffectSource.Should().Be(Effect);
         shader.VertexShaderSource.Should().StartWith("#version 330 core").And.NotContain("${");
         shader
             .FragmentShaderSource.Should()
@@ -29,7 +29,7 @@ public class SpriteShaderTests
     [Fact]
     public void 利用者のコードの直前で行番号を1に戻す()
     {
-        var shader = ShaderProgram.CreateSprite(Effect);
+        var shader = SpriteShaderProgram.Create().Effect(Effect);
 
         shader
             .FragmentShaderSource!.ReplaceLineEndings("\n")
@@ -37,58 +37,79 @@ public class SpriteShaderTests
             .Contain("#line 1\n" + Effect.ReplaceLineEndings("\n"));
     }
 
-    [Theory]
-    [InlineData(0, "float(0)")]
-    [InlineData(3, "float(3)")]
-    public void paddingを頂点シェーダーに埋め込む(int padding, string expected)
+    [Fact]
+    public void paddingの既定値は0()
     {
-        var shader = ShaderProgram.CreateSprite(Effect, padding);
+        var shader = SpriteShaderProgram.Create();
 
-        shader.SpritePadding.Should().Be(padding);
-        shader.VertexShaderSource.Should().Contain(expected);
+        shader.Padding.Should().Be(0);
+        shader.VertexShaderSource.Should().Contain("float(0)");
+    }
+
+    [Fact]
+    public void paddingはeffectより先でも後でも指定できる()
+    {
+        var before = SpriteShaderProgram.Create().WithPadding(3).Effect(Effect);
+        var after = SpriteShaderProgram.Create().Effect(Effect).WithPadding(3);
+
+        foreach (var shader in new[] { before, after })
+        {
+            shader.Padding.Should().Be(3);
+            shader.VertexShaderSource.Should().Contain("float(3)");
+            shader.FragmentShaderSource.Should().Contain(Effect);
+        }
     }
 
     [Fact]
     public void 出力はpremultipliedとして扱う()
     {
-        ShaderProgram.CreateSprite(Effect).PremultipliedOutput.Should().BeTrue();
+        SpriteShaderProgram.Create().PremultipliedOutput.Should().BeTrue();
     }
 
     [Fact]
     public void 不正な引数は例外になる()
     {
-        var nullSource = () => ShaderProgram.CreateSprite(null!);
-        var negativePadding = () => ShaderProgram.CreateSprite(Effect, -1);
+        var shader = SpriteShaderProgram.Create();
 
-        nullSource.Should().Throw<ArgumentNullException>();
-        negativePadding.Should().Throw<ArgumentOutOfRangeException>();
+        shader.Invoking(s => s.Effect(null!)).Should().Throw<ArgumentNullException>();
+        shader.Invoking(s => s.WithPadding(-1)).Should().Throw<ArgumentOutOfRangeException>();
     }
 
     [Fact]
-    public void ほかのビルダーのメソッドとは組み合わせられない()
+    public void effectを設定せずにコンパイルすると例外になる()
     {
-        var shader = ShaderProgram.CreateSprite(Effect);
+        SpriteShaderProgram
+            .Create()
+            .Invoking(s => s.Compile())
+            .Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*effect*");
+    }
 
-        shader.Invoking(s => s.Vertex("")).Should().Throw<InvalidOperationException>();
-        shader.Invoking(s => s.Fragment("")).Should().Throw<InvalidOperationException>();
+    [Fact]
+    public void シェーダー全体を書くためのメソッドは基底の型から呼んでも例外になる()
+    {
+        ShaderProgram shader = SpriteShaderProgram.Create().Effect(Effect);
+
+        shader.Invoking(s => s.Vertex("")).Should().Throw<NotSupportedException>();
+        shader.Invoking(s => s.Fragment("")).Should().Throw<NotSupportedException>();
         shader
             .Invoking(s => s.WithPremultipliedOutput(false))
             .Should()
-            .Throw<InvalidOperationException>();
+            .Throw<NotSupportedException>();
     }
 
     [Fact]
     public void 対応していない描画対象ではスプライト用のシェーダーだけが例外になる()
     {
-        var sprite = ShaderProgram.CreateSprite(Effect);
-        var custom = ShaderProgram.Create().Vertex("v").Fragment("f");
+        var sprite = () =>
+            SpriteShaderProgram.ThrowIfUsedFor(SpriteShaderProgram.Create(), "PieSprite");
+        var custom = () => SpriteShaderProgram.ThrowIfUsedFor(ShaderProgram.Create(), "PieSprite");
+        var none = () => SpriteShaderProgram.ThrowIfUsedFor(null, "PieSprite");
 
-        sprite
-            .Invoking(s => s.ThrowIfSpriteShaderUsedFor("PieSprite"))
-            .Should()
-            .Throw<NotSupportedException>()
-            .WithMessage("*PieSprite*");
-        custom.Invoking(s => s.ThrowIfSpriteShaderUsedFor("PieSprite")).Should().NotThrow();
+        sprite.Should().Throw<NotSupportedException>().WithMessage("*PieSprite*");
+        custom.Should().NotThrow();
+        none.Should().NotThrow();
     }
 
     [Fact]
@@ -100,10 +121,10 @@ public class SpriteShaderTests
         var queue = new RenderCommandQueue();
         var context = new RenderContext { WindowSize = (640, 480) };
 
-        node.Material = new Material(ShaderProgram.CreateSprite(Effect));
+        node.Material = new Material(SpriteShaderProgram.Create().Effect(Effect));
         node.Invoking(n => n.Collect(queue, context)).Should().NotThrow();
 
-        node.Material = new Material(ShaderProgram.CreateSprite(Effect, padding: 1));
+        node.Material = new Material(SpriteShaderProgram.Create().Effect(Effect).WithPadding(1));
         node.Invoking(n => n.Collect(queue, context)).Should().Throw<NotSupportedException>();
     }
 }

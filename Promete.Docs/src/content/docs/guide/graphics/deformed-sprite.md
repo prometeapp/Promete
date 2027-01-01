@@ -111,7 +111,7 @@ var ds = new DeformedSprite(cells[1], (0, 0), (64, 8), (0, 64), (64, 56), Color.
 - `uTexture0`: テクスチャ
 - `uTintColor`: 色調
 
-`ShaderProgram.CreateSprite()` (v2.5~) で作ったシェーダーは使えません。描画するときに `NotSupportedException` が発生します。
+`SpriteShaderProgram` (v2.5~) は使えません。描画するときに `NotSupportedException` が発生します。
 
 詳しくは[シェーダーとマテリアル](./shader)を参照してください。
 

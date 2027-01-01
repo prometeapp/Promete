@@ -93,7 +93,7 @@ public class GLDrawPieTextureCommandRunner(IGameView view) : CommandRunner<DrawP
     )
     {
         PrometeApp.Current.ThrowIfNotMainThread();
-        material?.Shader.ThrowIfSpriteShaderUsedFor("PieSprite");
+        SpriteShaderProgram.ThrowIfUsedFor(material?.Shader, "PieSprite");
         EnsureInitialized();
         var gl = _view.GL;
         var c = color;

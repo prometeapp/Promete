@@ -76,7 +76,7 @@ internal sealed class GLScreenBlitter : IScreenBlitter, IDisposable
         // 2枚のバッファを交互に参照して描画。マテリアル数が0なら実行されない
         foreach (var t in materials)
         {
-            t.Shader.ThrowIfSpriteShaderUsedFor("ポストプロセス");
+            SpriteShaderProgram.ThrowIfUsedFor(t.Shader, "ポストプロセス");
             var dst = pingPongs[pingIdx];
             using var capture = dst.BeginCapture();
             BlitQuad(gl, src, material: t);

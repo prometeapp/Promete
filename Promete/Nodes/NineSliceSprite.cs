@@ -23,9 +23,9 @@ public class NineSliceSprite(Texture9Sliced texture, Color? tintColor = default)
 
     public override void Collect(RenderCommandQueue queue, RenderContext ctx)
     {
-        if (Material?.Shader.SpritePadding > 0)
+        if (Material?.Shader is SpriteShaderProgram { Padding: > 0 })
             throw new NotSupportedException(
-                "padding を指定したスプライト用のシェーダーは NineSliceSprite では使えません。"
+                "WithPadding を指定した SpriteShaderProgram は NineSliceSprite では使えません。"
             );
 
         var left = Texture.TopLeft.Size.X;

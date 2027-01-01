@@ -151,7 +151,7 @@ internal class GLDrawTextureBatchedCommandRunner(IGameView view)
                 gl.UniformMatrix4(uProj, 1, false, (float*)&projection);
             if (uTex >= 0)
                 gl.Uniform1(uTex, 0);
-            if (material.Shader.SpriteEffectSource is not null)
+            if (material.Shader is SpriteShaderProgram)
             {
                 var uPremul = GLMaterialApplier.GetLocation(gl, program, "uPremultipliedInput");
                 if (uPremul >= 0)

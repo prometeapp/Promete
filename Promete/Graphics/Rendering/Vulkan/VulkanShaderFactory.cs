@@ -23,7 +23,7 @@ internal sealed class VulkanShaderFactory(
     public void Compile(ShaderProgram program)
     {
         PrometeApp.Current.ThrowIfNotMainThread();
-        program.ThrowIfSpriteShaderUsedFor("Vulkan バックエンド");
+        SpriteShaderProgram.ThrowIfUsedFor(program, "Vulkan バックエンド");
 
         var vertexSource =
             program.VertexShaderSource

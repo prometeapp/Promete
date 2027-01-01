@@ -29,7 +29,7 @@ public class GLDrawDeformedTextureCommandRunner(IGameView view)
     public override unsafe void Execute(DrawDeformedTextureCommand command)
     {
         PrometeApp.Current.ThrowIfNotMainThread();
-        command.Material?.Shader.ThrowIfSpriteShaderUsedFor("DeformedSprite");
+        SpriteShaderProgram.ThrowIfUsedFor(command.Material?.Shader, "DeformedSprite");
         EnsureInitialized();
         var gl = _view.GL;
         var c = command.TintColor;

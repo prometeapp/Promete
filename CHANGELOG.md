@@ -15,12 +15,13 @@
     - Setup API の `.Children(...)` でも使えます
 - DI に登録していないクラスを、コンストラクタ注入で生成する `PrometeApp.Instantiate` を追加しました (#181)
     - プラグイン以外のコンストラクタ引数は、`app.Instantiate<Foo>("bar")` のように渡せます
-- スプライト用のカスタムシェーダーを、フラグメント側の処理だけで書ける `ShaderProgram.CreateSprite` を追加しました
+- スプライト用のカスタムシェーダーを、フラグメント側の処理だけで書ける `SpriteShaderProgram` を追加しました
+    - `SpriteShaderProgram.Create().Effect(source).Compile()` のように作ります。`ShaderProgram` の派生クラスなので、`Material` にそのまま渡せます
     - 色を返す `effect` 関数と、自分の uniform だけを書きます。頂点シェーダーや入出力の宣言、`TintColor` の適用、premultiplied alpha への変換は不要です
     - 元の絵の色は `source(uv)` で読みます。スプライトシートのコマでも、隣のコマの色は混ざりません
-    - `padding` を指定すると、縁取りのように元の絵の外側へはみ出すエフェクトを描けます
+    - `WithPadding` を指定すると、縁取りのように元の絵の外側へはみ出すエフェクトを描けます
     - OpenGL デスクトップと Web で使えます。Vulkan デスクトップでは、`Compile` で `NotSupportedException` が発生します
-    - `Sprite` と `NineSliceSprite` で使えます (`NineSliceSprite` は `padding` なしのみ)。`PieSprite`・`DeformedSprite`・`Shape`・ポストプロセスで使うと、`NotSupportedException` が発生します
+    - `Sprite` と `NineSliceSprite` で使えます (`NineSliceSprite` は `WithPadding` なしのみ)。`PieSprite`・`DeformedSprite`・`Shape`・ポストプロセスで使うと、`NotSupportedException` が発生します
 - `Material` の uniform に、`System.Drawing.Color` をそのまま渡せるようになりました
 
 #### Enhancements

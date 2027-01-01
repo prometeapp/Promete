@@ -163,7 +163,7 @@ public class MaterialEffectDemo(ConsoleLayer console, Keyboard keyboard) : Scene
 
     private Material CreateMaterial(string source, int padding = 0)
     {
-        var shader = ShaderProgram.CreateSprite(source, padding).Compile();
+        var shader = SpriteShaderProgram.Create().Effect(source).WithPadding(padding).Compile();
         _shaders.Add(shader);
         return new Material(shader);
     }

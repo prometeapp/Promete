@@ -12,7 +12,8 @@ sidebar:
 
 ## スプライトのエフェクトを作る `v2.5~`
 
-`ShaderProgram.CreateSprite()` を使うと、「この位置を何色にするか」を決める `effect` 関数だけを書いて、スプライト用のシェーダーを作れます。
+`SpriteShaderProgram` を使うと、「この位置を何色にするか」を決める `effect` 関数だけを書いて、スプライト用のシェーダーを作れます。
+`Create()` でビルダーを作り、`Effect()` にソースコードを渡して、`Compile()` でコンパイルします。
 
 次の例は、スプライトを単色で塗りつぶすシェーダーです。ダメージを受けたキャラクターを白く光らせるときなどに使えます。
 
@@ -29,14 +30,14 @@ public class FillScene : Scene
         """;
 
     private Texture2D _texture;
-    private ShaderProgram _fill = null!;
+    private SpriteShaderProgram _fill = null!;
 
     public override void OnStart()
     {
         _texture = App.TextureFactory.Load("assets/player.png");
 
         // 1. シェーダーをコンパイルする
-        _fill = ShaderProgram.CreateSprite(FillSource).Compile();
+        _fill = SpriteShaderProgram.Create().Effect(FillSource).Compile();
 
         // 2. シェーダーと uniform の値を、マテリアルにまとめる
         var material = new Material(_fill) { ["uColor"] = Color.White };
@@ -88,7 +89,7 @@ public class FillScene : Scene
 ### 元の絵の外側に描く
 
 スプライトは通常、元の絵の範囲の中にしか描かれません。
-縁取りや影のように外側へはみ出すエフェクトでは、`padding` に、上下左右に広げるテクセル数を指定します。
+縁取りや影のように外側へはみ出すエフェクトでは、`WithPadding()` で、上下左右に広げるテクセル数を指定します。
 
 ```csharp
 private const string OutlineSource = """
@@ -110,19 +111,19 @@ private const string OutlineSource = """
 ```
 
 ```csharp
-_outline = ShaderProgram.CreateSprite(OutlineSource, padding: 1).Compile();
+_outline = SpriteShaderProgram.Create().Effect(OutlineSource).WithPadding(1).Compile();
 sprite.Material = new Material(_outline) { ["uColor"] = Color.White };
 ```
 
-- `padding` を指定しても、元の絵の位置と大きさ、ノードの `Size` は変わりません
+- `WithPadding()` を指定しても、元の絵の位置と大きさ、ノードの `Size` は変わりません
 - 広げた部分では、`uv` が `0.0` より小さい値や、`1.0` より大きい値になります
-- 単位はテクセルです。スプライトを 3 倍に拡大すると、`padding: 1` の縁は 3 ピクセルの太さになります
+- 単位はテクセルです。スプライトを 3 倍に拡大すると、`WithPadding(1)` の縁は 3 ピクセルの太さになります
 
 ### 使えるノード
 
-`CreateSprite` で作ったシェーダーは、`Sprite` と `NineSliceSprite` で使えます。
+`SpriteShaderProgram` は、`Sprite` と `NineSliceSprite` で使えます。
 
-- `NineSliceSprite` は 9 枚の画像をつなげて描くため、`effect` もその 1 枚ごとに実行されます。`uv` は 1 枚の中での位置になり、隣の画像の色は読めません。また、`padding` を指定したシェーダーを使うと `NotSupportedException` が発生します
+- `NineSliceSprite` は 9 枚の画像をつなげて描くため、`effect` もその 1 枚ごとに実行されます。`uv` は 1 枚の中での位置になり、隣の画像の色は読めません。また、`WithPadding()` を指定したシェーダーを使うと `NotSupportedException` が発生します
 - `PieSprite`・`DeformedSprite`・`Shape` と、[ポストプロセス](/guide/graphics/postprocess)で使うと、描画するときに `NotSupportedException` が発生します
 - `Text` と `Tilemap` は、`Material` に対応していません。設定しても無視されます
 
@@ -174,7 +175,7 @@ public class WaveScene : Scene
         """;
 
     private Texture2D _texture;
-    private ShaderProgram _shader = null!;
+    private SpriteShaderProgram _shader = null!;
     private Material _material = null!;
 
     public override void OnStart()
@@ -182,7 +183,7 @@ public class WaveScene : Scene
         _texture = App.TextureFactory.Load("assets/player.png");
 
         // 左右に 2 テクセルまで揺れるので、その分だけ広げる
-        _shader = ShaderProgram.CreateSprite(WaveSource, padding: 2).Compile();
+        _shader = SpriteShaderProgram.Create().Effect(WaveSource).WithPadding(2).Compile();
         _material = new Material(_shader) { ["uTime"] = 0f };
 
         Root.Add(new Sprite(_texture) { Material = _material }.Location(100, 100));
@@ -285,7 +286,7 @@ var shader = ShaderProgram.Create()
 この指定は、[合成モード](/guide/graphics/blend-mode) の `Multiply`・`Screen` を正確に合成するために使います。
 ポストプロセスのシェーダーでは、ブレンディングを行わないため使われません。
 
-`CreateSprite` で作ったシェーダーでは、この変換が自動で行われるため、指定は不要です。
+`SpriteShaderProgram` では、この変換が自動で行われるため、指定は不要です。
 
 :::note[フレームバッファのテクスチャを読むとき]
 [フレームバッファ](/guide/graphics/framebuffer) のテクスチャは、色が premultiplied alpha で格納されています (`Texture2D.IsPremultiplied` が `true`)。
@@ -300,12 +301,12 @@ vec4 c = texture(uTexture0, fUv);
 FragColor = c * vec4(fTintColor.rgb * fTintColor.a, fTintColor.a);
 ```
 
-`CreateSprite` の `source` は、フレームバッファのテクスチャでも、ストレートアルファに直した色を返します。
+`SpriteShaderProgram` の `source` は、フレームバッファのテクスチャでも、ストレートアルファに直した色を返します。
 :::
 
 ## バックエンドごとの対応
 
-| バックエンド | `CreateSprite` | `Create` |
+| バックエンド | `SpriteShaderProgram` | `ShaderProgram` |
 | --- | --- | --- |
 | OpenGL デスクトップ | 使える | GLSL 3.30 で書く |
 | [Web](/guide/other/web) | 使える | GLSL 3.30 で書く。GLSL ES 3.00 に自動で変換される |
