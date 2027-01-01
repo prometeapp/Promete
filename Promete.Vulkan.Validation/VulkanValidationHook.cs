@@ -34,7 +34,6 @@ public sealed unsafe class VulkanValidationHook : IVulkanInstanceHook, IDisposab
 
     private ExtDebugUtils? _debugUtils;
     private DebugUtilsMessengerEXT _messenger;
-    private bool _disposed;
 
     /// <summary>
     /// バリデーションメッセージを受け取ったときに呼び出されます。
@@ -110,11 +109,11 @@ public sealed unsafe class VulkanValidationHook : IVulkanInstanceHook, IDisposab
     /// <inheritdoc />
     public void Dispose()
     {
-        if (_disposed)
+        // アプリの破棄は Vulkan インスタンスの破棄より先に来る。
+        // メッセンジャーが残っている間は、OnInstanceDestroying での破棄に必要な状態を消さない
+        if (_debugUtils is not null)
             return;
-        _disposed = true;
 
-        _debugUtils = null;
         if (ReferenceEquals(_current, this))
             _current = null;
     }

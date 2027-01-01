@@ -32,6 +32,10 @@
     - 更新や描画の最中に OS が再描画を求めても、更新を入れ子で実行しなくなりました
     - 描画の最中に再描画を求められたとき、描きかけの画面を表示しないようにしました
 - コンテナの `Remove` に子ではないノードを渡すと、そのノードの `Parent` が外れる不具合を修正しました (#177)
+- `Use<TPlugin, TImpl>()` や `Use<TPlugin>(instance)` で実装とは別の型として登録したプラグインの、`IInitializable.OnStart` と `IUpdatable.OnUpdate` が呼ばれない不具合を修正しました
+    - `Use<TPlugin>(instance)` で渡したインスタンスの `Dispose` も、アプリの終了時に呼ばれるようになります
+- `Use(instance)` で渡したインスタンスが、それを使うほかのプラグインより先に `Dispose` されることがある不具合を修正しました
+- 同じプラグインを重ねて `Use` すると、`OnStart` や `OnUpdate` が登録した回数だけ呼ばれる不具合を修正しました
 
 ### Promete.ImGui
 
@@ -39,6 +43,12 @@
 
 - ゲーム画面を ImGui のウィンドウの中に表示する `ImGuiGameView` を追加しました
     - OpenGL デスクトップバックエンドで動作します
+
+### Promete.Vulkan.Validation
+
+#### Bug Fixes
+
+- Promete 2.5 と組み合わせたとき、終了時にデバッグメッセンジャーが破棄されずに残らないようにしました
 
 ## Promete 2.4.0
 

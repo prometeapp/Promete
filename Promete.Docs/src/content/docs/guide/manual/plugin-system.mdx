@@ -242,10 +242,6 @@ public class SettingsScene(GameSettings settings, Keyboard keyboard) : Scene
 
 実行順に依存する処理は、1つのプラグインにまとめるのが安全です。
 
-:::caution
-`Use<TPlugin, TImpl>()` のようにインターフェイスと実装を分けて登録した場合、現在は `TImpl` が特別なインターフェイスを実装していても、`OnStart`・`OnUpdate`・`Dispose` はこの仕組みでは呼び出されません。`OnStart` や `OnUpdate` を使うプラグインは `Use<T>()` で登録してください。
-:::
-
 ## 特別なインターフェイス
 
 特別なインターフェイスをプラグインに実装することで、ゲーム開始時、ゲームループ、ゲーム終了時の処理を記述できます。
