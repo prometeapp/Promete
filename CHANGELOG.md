@@ -13,6 +13,13 @@
 - 子ノードの型を `T` に固定できる `Container<T>` を追加しました (#167)
     - `Container` と同じ描画・トリム・`AutoSize` の動作です。`T` 以外のノードを追加するとコンパイルエラーになります
     - Setup API の `.Children(...)` でも使えます
+- 子ノードの追加・削除を知らせる `ChildAdded` / `ChildRemoved` イベントを、`Container` と `Container<T>` に追加しました (#168)
+    - 別のコンテナへの付け替えや、破棄された子ノードの片付けでも発生します
+    - `ContainableNode` の派生クラスでは、`OnChildAdded` / `OnChildRemoved` をオーバーライドして処理できます
+    - 購読者が 2 つ以上いるイベントの発生中に、同じコンテナの子ノードを増減すると、`InvalidOperationException` が発生します
+- コルーチンの最初の処理をいつ実行するかを選べる `CoroutineStartTiming` を追加しました (#169)
+    - `Immediate` を指定すると、`Start` を呼んだその場で、最初の `yield return` まで進みます。既定は `NextFrame` で、従来と同じ動作です
+    - `coroutines.Start(MyCoroutine(), CoroutineStartTiming.Immediate)` のように 1 回ごとに指定できます。アプリ全体の既定は、`CoroutineManager.DefaultStartTiming` で変えられます
 - DI に登録していないクラスを、コンストラクタ注入で生成する `PrometeApp.Instantiate` を追加しました (#181)
     - プラグイン以外のコンストラクタ引数は、`app.Instantiate<Foo>("bar")` のように渡せます
 - スプライト用のカスタムシェーダーを、フラグメント側の処理だけで書ける `SpriteShaderProgram` を追加しました
@@ -40,6 +47,14 @@
 - macOS で、コルーチンなどの更新処理の中から `IGameView.IsFullScreen` や `Size` などを変えると、実行中のコルーチンが壊れることがある不具合を修正しました
     - 更新や描画の最中に OS が再描画を求めても、更新を入れ子で実行しなくなりました
     - 描画の最中に再描画を求められたとき、描きかけの画面を表示しないようにしました
+- `PlayOneShot` の再生中にアプリを終了すると、`AudioPlayer` を破棄していても Windows で異常終了する不具合を修正しました (#170)
+    - `AudioPlayer.Dispose` が、再生中の単発再生を止めるようになりました。止まった `PlayOneShotAsync` の待機は、例外にならず正常に完了します
+    - 破棄した後に `PlayOneShotAsync` を呼ぶと、`ObjectDisposedException` が発生するようになりました。`PlayOneShot` は例外を出さず、何も再生しません
+    - Web バックエンドでは、破棄した後も単発再生が鳴り終わるまで続きます
+    - 独自の `IAudioProvider` で単発再生を止められるようにするには、追加した `CancellationToken` つきの `PlayOneShotAsync` を実装してください
+- `PlayAsync` の再生中に `AudioPlayer` を破棄すると、待機が完了しない不具合を修正しました
+- 終了したコルーチンに `Stop` を呼ぶと、`IEnumerator` の `Dispose` が再び呼ばれる不具合を修正しました
+- 破棄された子ノードがコンテナから外れても、`Parent` が元のコンテナを指したままになる不具合を修正しました
 - コンテナの `Remove` に子ではないノードを渡すと、そのノードの `Parent` が外れる不具合を修正しました (#177)
 - `Use<TPlugin, TImpl>()` や `Use<TPlugin>(instance)` で実装とは別の型として登録したプラグインの、`IInitializable.OnStart` と `IUpdatable.OnUpdate` が呼ばれない不具合を修正しました
     - `Use<TPlugin>(instance)` で渡したインスタンスの `Dispose` も、アプリの終了時に呼ばれるようになります
