@@ -101,6 +101,21 @@ public class OpenGLDesktopBackend : GLBackendBase
 
     private void OnRenderFrame(double delta)
     {
-        RenderFrame(_app);
+        // Silk.NET は Render イベントのあとに必ず画面を入れ替えるので、
+        // 入れ子の描画で描きかけの画面が表示されないように止める
+        if (_app.IsRendering)
+        {
+            _nativeWindow.ShouldSwapAutomatically = false;
+            return;
+        }
+
+        try
+        {
+            RenderFrame(_app);
+        }
+        finally
+        {
+            _nativeWindow.ShouldSwapAutomatically = true;
+        }
     }
 }

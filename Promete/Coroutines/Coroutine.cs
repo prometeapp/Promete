@@ -55,6 +55,8 @@ public class Coroutine : YieldInstruction
 
     internal Coroutine? FirstStepChild { get; set; }
 
+    internal bool IsStepping { get; set; }
+
     internal void Start()
     {
         IsRunning = true;
