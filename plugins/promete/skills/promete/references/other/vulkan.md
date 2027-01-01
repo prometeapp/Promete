@@ -139,6 +139,8 @@ return app.Run<MainScene>();
 OpenGLバックエンド向けに書いたシェーダー（GLSL 3.30）は、Vulkanバックエンドではそのまま使えません。
 `ShaderProgram` や `Material`、ポストプロセスでカスタムシェーダーを使っている場合は、Vulkan向けのシェーダーを別途用意する必要があります。
 
+`SpriteShaderProgram` (v2.5~) には対応していません。`Compile()` を呼ぶと `NotSupportedException` が発生します。`ShaderProgram.Create()` で、頂点シェーダーとフラグメントシェーダーを書いてください。
+
 カスタムシェーダーを使っていない場合は、特に気にする必要はありません。
 
 ### ImGui連携

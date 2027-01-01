@@ -11,17 +11,17 @@ namespace Promete.Graphics;
 /// <see cref="Compile"/> はメインスレッド上かつ GL コンテキストが有効な状態
 /// （<c>OnStart()</c> 以降）で呼び出してください。
 /// </remarks>
-public sealed class ShaderProgram : IDisposable
+public class ShaderProgram : IDisposable
 {
     private Action<ShaderProgram>? _onDispose;
 
-    private ShaderProgram() { }
+    private protected ShaderProgram() { }
 
     /// <summary>頂点シェーダーのソースコードを取得します。</summary>
-    public string? VertexShaderSource { get; private set; }
+    public string? VertexShaderSource { get; private protected set; }
 
     /// <summary>フラグメントシェーダーのソースコードを取得します。</summary>
-    public string? FragmentShaderSource { get; private set; }
+    public string? FragmentShaderSource { get; private protected set; }
 
     /// <summary>コンパイル済みシェーダープログラムのバックエンドハンドルを取得します。</summary>
     public int Handle { get; private set; }
@@ -30,7 +30,7 @@ public sealed class ShaderProgram : IDisposable
     /// このシェーダーが premultiplied alpha (RGB にアルファを掛け済みの色) を出力するかどうかを取得します (v2.4~)。
     /// 既定値は false (ストレートアルファ) です。
     /// </summary>
-    public bool PremultipliedOutput { get; private set; }
+    public bool PremultipliedOutput { get; private protected set; }
 
     /// <summary>新しい <see cref="ShaderProgram"/> ビルダーを生成します。</summary>
     /// <returns></returns>
@@ -38,7 +38,7 @@ public sealed class ShaderProgram : IDisposable
 
     /// <summary>頂点シェーダーのソースコードを設定します。</summary>
     /// <returns></returns>
-    public ShaderProgram Vertex(string source)
+    public virtual ShaderProgram Vertex(string source)
     {
         VertexShaderSource = source;
         return this;
@@ -46,7 +46,7 @@ public sealed class ShaderProgram : IDisposable
 
     /// <summary>フラグメントシェーダーのソースコードを設定します。</summary>
     /// <returns></returns>
-    public ShaderProgram Fragment(string source)
+    public virtual ShaderProgram Fragment(string source)
     {
         FragmentShaderSource = source;
         return this;
@@ -57,7 +57,7 @@ public sealed class ShaderProgram : IDisposable
     /// </summary>
     /// <param name="value">premultiplied alpha を出力する場合は true。</param>
     /// <returns></returns>
-    public ShaderProgram WithPremultipliedOutput(bool value = true)
+    public virtual ShaderProgram WithPremultipliedOutput(bool value = true)
     {
         PremultipliedOutput = value;
         return this;
@@ -68,7 +68,7 @@ public sealed class ShaderProgram : IDisposable
     /// 内部で <see cref="IShaderFactory"/> を取得し、バックエンドに処理を委譲します。
     /// </summary>
     /// <returns></returns>
-    public ShaderProgram Compile()
+    public virtual ShaderProgram Compile()
     {
         PrometeApp.Current.GetPlugin<IShaderFactory>().Compile(this);
         return this;

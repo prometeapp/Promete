@@ -1,230 +1,152 @@
 using System.Drawing;
-using System.Numerics;
 using Promete.Example.Kernel;
 using Promete.Graphics;
-using Promete.Graphics.Fonts;
 using Promete.Input;
 using Promete.Nodes;
 
 namespace Promete.Example.examples.graphics;
 
 /// <summary>
-/// Material とカスタムシェーダーによる画像エフェクトのデモ。
-/// セピア・グレースケール・モザイク・縁取り（白1px）・ラスタースクロールの5種類を表示します。
+/// Material とスプライト用のシェーダーによる画像エフェクトのデモ。
+/// 1 行目は単体の画像、2 行目以降はスプライトシートのコマに、同じエフェクトを適用します。
 /// </summary>
 [Demo("/graphics/materialEffect.demo", "Materialとカスタムシェーダーによる画像エフェクトの例")]
 public class MaterialEffectDemo(ConsoleLayer console, Keyboard keyboard) : Scene
 {
-    private Texture2D _texture;
-    private ShaderProgram _sepiaShader = null!;
-    private ShaderProgram _grayscaleShader = null!;
-    private ShaderProgram _mosaicShader = null!;
-    private ShaderProgram _outlineShader = null!;
-    private ShaderProgram _rasterScrollShader = null!;
-    private Material _rasterScrollMat = null!;
+    // 単色塗りつぶし
+    private const string FillSource = """
+        uniform vec4 uColor;
 
-    // バッチドレンダラーのVAOレイアウトに合わせた頂点シェーダー
-    private const string VertSrc = """
-        #version 330 core
-        layout(location = 0) in vec2 vPos;
-        layout(location = 1) in vec2 vUv;
-        layout(location = 2) in vec4 iModel0;
-        layout(location = 3) in vec4 iModel1;
-        layout(location = 4) in vec4 iModel2;
-        layout(location = 5) in vec4 iModel3;
-        layout(location = 6) in vec4 iTintColor;
-        layout(location = 7) in vec4 iUvRect;
-
-        out vec2 fUv;
-        out vec4 fTintColor;
-
-        uniform mat4 uProjection;
-
-        void main()
+        vec4 effect(vec2 uv)
         {
-            mat4 model = mat4(iModel0, iModel1, iModel2, iModel3);
-            gl_Position = uProjection * model * vec4(vPos, 0.0, 1.0);
-            fUv = mix(iUvRect.xy, iUvRect.zw, vUv);
-            fTintColor = iTintColor;
+            return vec4(uColor.rgb, source(uv).a * uColor.a);
+        }
+        """;
+
+    // 縁取り: 透明なテクセルの上下左右に、透明でないテクセルがあれば塗る
+    private const string OutlineSource = """
+        uniform vec4 uColor;
+
+        vec4 effect(vec2 uv)
+        {
+            vec4 c = source(uv);
+            if (c.a > 0.0) return c;
+
+            vec2 dx = vec2(uTexelSize.x, 0.0);
+            vec2 dy = vec2(0.0, uTexelSize.y);
+            float a = source(uv + dx).a + source(uv - dx).a
+                    + source(uv + dy).a + source(uv - dy).a;
+            return a > 0.0 ? uColor : vec4(0.0);
         }
         """;
 
     // セピア変換
-    private const string SepiaFragSrc = """
-        #version 330 core
-        in vec2 fUv;
-        in vec4 fTintColor;
-        uniform sampler2D uTexture0;
-        out vec4 FragColor;
-
-        void main()
+    private const string SepiaSource = """
+        vec4 effect(vec2 uv)
         {
-            vec4 c = texture(uTexture0, fUv) * fTintColor;
+            vec4 c = source(uv);
             float r = dot(c.rgb, vec3(0.393, 0.769, 0.189));
             float g = dot(c.rgb, vec3(0.349, 0.686, 0.168));
             float b = dot(c.rgb, vec3(0.272, 0.534, 0.131));
-            FragColor = vec4(r, g, b, c.a);
+            return vec4(r, g, b, c.a);
         }
         """;
 
     // グレースケール変換（輝度係数: BT.601）
-    private const string GrayscaleFragSrc = """
-        #version 330 core
-        in vec2 fUv;
-        in vec4 fTintColor;
-        uniform sampler2D uTexture0;
-        out vec4 FragColor;
-
-        void main()
+    private const string GrayscaleSource = """
+        vec4 effect(vec2 uv)
         {
-            vec4 c = texture(uTexture0, fUv) * fTintColor;
+            vec4 c = source(uv);
             float gray = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-            FragColor = vec4(gray, gray, gray, c.a);
+            return vec4(gray, gray, gray, c.a);
         }
         """;
 
-    // モザイク（uBlockSize px 単位でスナップ）
-    private const string MosaicFragSrc = """
-        #version 330 core
-        in vec2 fUv;
-        in vec4 fTintColor;
-        uniform sampler2D uTexture0;
-        uniform vec2 uTextureSize;
+    // モザイク（uBlockSize テクセル単位でスナップ）
+    private const string MosaicSource = """
         uniform float uBlockSize;
-        out vec4 FragColor;
 
-        void main()
+        vec4 effect(vec2 uv)
         {
-            vec2 pixel   = fUv * uTextureSize;
-            vec2 snapped = floor(pixel / uBlockSize) * uBlockSize + uBlockSize * 0.5;
-            vec2 uv      = snapped / uTextureSize;
-            FragColor = texture(uTexture0, uv) * fTintColor;
+            vec2 block = uTexelSize * uBlockSize;
+            return source(floor(uv / block) * block + uTexelSize * 0.5);
         }
         """;
 
-    // ラスタースクロール: 走査線ごとに sin でX方向オフセット → うにょうにょ
-    private const string RasterScrollFragSrc = """
-        #version 330 core
-        in vec2 fUv;
-        in vec4 fTintColor;
-        uniform sampler2D uTexture0;
+    // ラスタースクロール: 走査線ごとに sin で X 方向にずらす
+    private const string RasterScrollSource = """
         uniform float uTime;
-        out vec4 FragColor;
 
-        void main()
+        vec4 effect(vec2 uv)
         {
-            // 走査線（Y座標）ごとにサイン波でX方向へオフセット
-            float offset = sin(fUv.y * 18.0 + uTime * 4.0) * 0.06;
-            vec2 uv = vec2(fUv.x + offset, fUv.y);
-            FragColor = texture(uTexture0, uv) * fTintColor;
+            float offset = sin(uv.y * 18.0 + uTime * 4.0) * uTexelSize.x * 2.0;
+            return source(uv + vec2(offset, 0.0));
         }
         """;
 
-    // 1px縁取り（白）: 透明ピクセルの隣に不透明ピクセルがあれば白を描画
-    private const string OutlineFragSrc = """
-        #version 330 core
-        in vec2 fUv;
-        in vec4 fTintColor;
-        uniform sampler2D uTexture0;
-        uniform vec2 uTextureSize;
-        out vec4 FragColor;
+    private const int DisplaySize = 64;
 
-        void main()
-        {
-            vec4 c = texture(uTexture0, fUv) * fTintColor;
-            if (c.a > 0.5) {
-                FragColor = c;
-                return;
-            }
-            vec2 texel = 1.0 / uTextureSize;
-            float n = texture(uTexture0, fUv + vec2( 0.0,      texel.y)).a;
-            float s = texture(uTexture0, fUv + vec2( 0.0,     -texel.y)).a;
-            float e = texture(uTexture0, fUv + vec2( texel.x,  0.0    )).a;
-            float w = texture(uTexture0, fUv + vec2(-texel.x,  0.0    )).a;
-            FragColor = (n + s + e + w > 0.5)
-                ? vec4(1.0, 1.0, 1.0, 1.0)
-                : vec4(0.0);
-        }
-        """;
+    private readonly List<ShaderProgram> _shaders = [];
+    private Texture2D _single;
+    private Texture2D[] _sheet = [];
+    private Material _rasterScroll = null!;
 
     public override void OnStart()
     {
         console.Print("Press [ESC] to exit");
+        App.BackgroundColor = Color.FromArgb(48, 56, 88);
 
-        _texture = App.TextureFactory.Load("assets/ichigo.png");
+        _single = App.TextureFactory.Load("assets/ichigo.png");
+        _sheet = App.TextureFactory.LoadSpriteSheet("assets/icons.png", 3, 1, (32, 32));
 
-        // シェーダーのコンパイル（OnStart以降・メインスレッドで呼ぶ必要あり）
-        _sepiaShader = ShaderProgram.Create().Vertex(VertSrc).Fragment(SepiaFragSrc).Compile();
-        _grayscaleShader = ShaderProgram
-            .Create()
-            .Vertex(VertSrc)
-            .Fragment(GrayscaleFragSrc)
-            .Compile();
-        _mosaicShader = ShaderProgram.Create().Vertex(VertSrc).Fragment(MosaicFragSrc).Compile();
-        _outlineShader = ShaderProgram.Create().Vertex(VertSrc).Fragment(OutlineFragSrc).Compile();
-        _rasterScrollShader = ShaderProgram
-            .Create()
-            .Vertex(VertSrc)
-            .Fragment(RasterScrollFragSrc)
-            .Compile();
+        _rasterScroll = CreateMaterial(RasterScrollSource, padding: 2);
+        _rasterScroll["uTime"] = 0f;
 
-        var texSize = new Vector2(_texture.Size.X, _texture.Size.Y);
+        var fill = CreateMaterial(FillSource);
+        fill["uColor"] = Color.White;
 
-        // マテリアルの作成とUniform設定
-        var sepiaMat = new Material(_sepiaShader);
+        var outline = CreateMaterial(OutlineSource, padding: 1);
+        outline["uColor"] = Color.White;
 
-        var grayscaleMat = new Material(_grayscaleShader);
+        var mosaic = CreateMaterial(MosaicSource);
+        mosaic["uBlockSize"] = 2f;
 
-        var mosaicMat = new Material(_mosaicShader)
-        {
-            ["uTextureSize"] = texSize,
-            ["uBlockSize"] = 4.0f,
-        };
-
-        var outlineMat = new Material(_outlineShader) { ["uTextureSize"] = texSize };
-
-        _rasterScrollMat = new Material(_rasterScrollShader) { ["uTime"] = 0.0f };
-
-        // 2×3グリッドで6エフェクトを配置
-        var font = Graphics.Fonts.Font.GetDefault(18);
-        var dispSize = 180;
-        var scale = (float)dispSize / _texture.Size.X;
-        var cols = 3;
-        var marginX = (View.Width - (cols * dispSize)) / (cols + 1);
-        var marginY = 60;
-        var labelH = 28;
-        var rowH = dispSize + labelH + marginY;
-
-        (string Label, Material? Mat)[] effects =
+        (string Label, Material? Material)[] effects =
         [
-            ("デフォルト", null),
-            ("セピア", sepiaMat),
-            ("グレースケール", grayscaleMat),
-            ("モザイク", mosaicMat),
-            ("縁取り（白 1px）", outlineMat),
-            ("ラスタースクロール", _rasterScrollMat),
+            ("なし", null),
+            ("塗りつぶし", fill),
+            ("縁取り", outline),
+            ("セピア", CreateMaterial(SepiaSource)),
+            ("グレー", CreateMaterial(GrayscaleSource)),
+            ("モザイク", mosaic),
+            ("ラスター", _rasterScroll),
         ];
+        Texture2D[] textures = [_single, .. _sheet];
 
-        for (var i = 0; i < effects.Length; i++)
+        var font = Graphics.Fonts.Font.GetDefault(12);
+        var margin = (View.Width - (effects.Length * DisplaySize)) / (effects.Length + 1);
+        for (var column = 0; column < effects.Length; column++)
         {
-            var col = i % cols;
-            var row = i / cols;
-            var x = marginX + (col * (dispSize + marginX));
-            var y = marginY + (row * rowH);
+            var (label, material) = effects[column];
+            var x = margin + (column * (DisplaySize + margin));
+            Root.Add(new Text(label, font, Color.White).Location(x, 48));
 
-            var sprite = new Sprite(_texture) { Material = effects[i].Mat };
-            sprite.Location(x, y).Scale(scale, scale);
-
-            var label = new Text(effects[i].Label, font, Color.White).Location(x, y + dispSize + 4);
-
-            Root.AddRange(sprite, label);
+            for (var row = 0; row < textures.Length; row++)
+            {
+                var texture = textures[row];
+                var scale = DisplaySize / texture.Size.X;
+                Root.Add(
+                    new Sprite(texture) { Material = material }
+                        .Location(x, 80 + (row * (DisplaySize + 24)))
+                        .Scale(scale, scale)
+                );
+            }
         }
     }
 
     public override void OnUpdate()
     {
-        // ラスタースクロールのアニメーション時間を更新
-        _rasterScrollMat["uTime"] = Time.TotalTime;
+        _rasterScroll["uTime"] = Time.TotalTime;
 
         if (keyboard.Escape.IsKeyUp)
             App.LoadScene<MainScene>();
@@ -232,11 +154,17 @@ public class MaterialEffectDemo(ConsoleLayer console, Keyboard keyboard) : Scene
 
     public override void OnDestroy()
     {
-        _texture.Dispose();
-        _sepiaShader.Dispose();
-        _grayscaleShader.Dispose();
-        _mosaicShader.Dispose();
-        _outlineShader.Dispose();
-        _rasterScrollShader.Dispose();
+        App.BackgroundColor = Color.Black;
+        _single.Dispose();
+        _sheet[0].Dispose();
+        foreach (var shader in _shaders)
+            shader.Dispose();
+    }
+
+    private Material CreateMaterial(string source, int padding = 0)
+    {
+        var shader = SpriteShaderProgram.Create().Effect(source).WithPadding(padding).Compile();
+        _shaders.Add(shader);
+        return new Material(shader);
     }
 }

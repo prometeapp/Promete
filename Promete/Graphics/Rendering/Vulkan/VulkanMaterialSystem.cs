@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Numerics;
 using Promete.Internal;
 using Silk.NET.Vulkan;
@@ -20,6 +21,7 @@ internal sealed unsafe class VulkanMaterialSystem : IDisposable
     private readonly VulkanResourceManager _resources;
     private readonly Dictionary<(Material Material, int Slot), MaterialSlot> _slots = [];
     private readonly HashSet<string> _warnedUniforms = [];
+    private readonly UniformWarnings _warnings = new();
 
     private DescriptorPool _pool;
     private DescriptorSetLayout _uboSetLayout;
@@ -71,7 +73,8 @@ internal sealed unsafe class VulkanMaterialSystem : IDisposable
             {
                 if (!block.MemberOffsets.TryGetValue(name, out var offset))
                     continue;
-                WriteValue(slot.Mapped + offset, value);
+                if (!TryWriteValue(slot.Mapped + offset, value))
+                    _warnings.WarnUnsupportedType(material.Shader.Handle, name, value);
             }
 
             var set = slot.Set;
@@ -85,6 +88,15 @@ internal sealed unsafe class VulkanMaterialSystem : IDisposable
                 0,
                 null
             );
+        }
+
+        foreach (var (name, value) in material.Uniforms)
+        {
+            if (
+                value is not Texture2D
+                && entry.UniformBlock?.MemberOffsets.ContainsKey(name) is not true
+            )
+                _warnings.WarnNotFound(material.Shader.Handle, name);
         }
 
         BindTextureUniforms(cmd, material, entry, pipelineLayout);
@@ -259,7 +271,7 @@ internal sealed unsafe class VulkanMaterialSystem : IDisposable
         };
     }
 
-    private static void WriteValue(byte* dst, object value)
+    private static bool TryWriteValue(byte* dst, object value)
     {
         switch (value)
         {
@@ -284,10 +296,17 @@ internal sealed unsafe class VulkanMaterialSystem : IDisposable
             case Vector4 v4:
                 *(Vector4*)dst = v4;
                 break;
+            case Color c:
+                *(Vector4*)dst = new Vector4(c.R, c.G, c.B, c.A) / 255f;
+                break;
             case Matrix4x4 m:
                 *(Matrix4x4*)dst = m;
                 break;
+            default:
+                return false;
         }
+
+        return true;
     }
 
     private sealed class MaterialSlot
