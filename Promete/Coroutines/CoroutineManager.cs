@@ -84,6 +84,9 @@ public class CoroutineManager
             var (coroutine, instruction) in _coroutines.Select(c => (c.Key, c.Value)).ToArray()
         )
         {
+            // 更新の外で始まった最初のステップの途中に、入れ子の更新が来ることがある
+            if (coroutine.IsStepping)
+                continue;
             if (coroutine.PendingError is { } pending)
             {
                 if (!_coroutines.ContainsKey(coroutine))
@@ -116,6 +119,7 @@ public class CoroutineManager
 
     private void Step(Coroutine coroutine, bool isFirstStep)
     {
+        coroutine.IsStepping = true;
         try
         {
             var hasNext = coroutine.MoveNext();
@@ -173,6 +177,10 @@ public class CoroutineManager
             if (coroutine.ErrorAction == null)
                 throw;
             coroutine.ErrorAction.Invoke(ex);
+        }
+        finally
+        {
+            coroutine.IsStepping = false;
         }
     }
 
