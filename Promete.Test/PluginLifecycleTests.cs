@@ -86,7 +86,58 @@ public class PluginLifecycleTests
 
         app.OnDestroy();
         plugin.Log.Should().Equal("Start", "Update", "Dispose");
-        replaced.Log.Should().BeEmpty("DI から取り出せないプラグインは呼ばれないはず");
+        replaced.Log.Should().BeEmpty("GetPlugin で取り出せないプラグインは呼ばれないはず");
+    }
+
+    [Fact]
+    public void Use_WithSameTypeTwice_ShouldKeepFirstPosition()
+    {
+        List<string> order = [];
+        using var app = PrometeApp
+            .Create()
+            .Use(order)
+            .Use<IFirstPlugin, FirstPlugin>()
+            .Use<SecondPlugin>()
+            .Use<IFirstPlugin, FirstPlugin>()
+            .BuildWithHeadless();
+
+        app.OnStart();
+
+        order.Should().Equal("First", "Second");
+    }
+
+    [Fact]
+    public void Use_WithEqualButDifferentInstances_ShouldRunLifecycleOnEach()
+    {
+        List<string> order = [];
+        using var app = PrometeApp
+            .Create()
+            .Use<IFirstPlugin>(new EqualPlugin(order))
+            .Use<IThirdPlugin>(new EqualPlugin(order))
+            .BuildWithHeadless();
+
+        app.OnStart();
+
+        order.Should().Equal("Equal", "Equal");
+    }
+
+    [Fact]
+    public void Dispose_WithInstance_ShouldDisposeAfterPluginsUsingIt()
+    {
+        var logger = new DisposableLogger();
+        var app = PrometeApp
+            .Create()
+            .Use<ILogger>(logger)
+            .Use<IFirstPlugin, InterfaceLoggerUser>()
+            .Use<LoggerUser>()
+            .BuildWithHeadless();
+        app.OnStart();
+
+        app.Invoking(a => a.OnDestroy())
+            .Should()
+            .NotThrow("渡したインスタンスは、それを使うプラグインより後に破棄されるはず");
+
+        logger.IsDisposed.Should().BeTrue();
     }
 
     [Fact]
@@ -113,6 +164,11 @@ public class PluginLifecycleTests
     private interface IFirstPlugin;
 
     private interface IThirdPlugin;
+
+    private interface ILogger
+    {
+        public void Write();
+    }
 
     private sealed class TestPlugin
         : ITestPlugin,
@@ -143,5 +199,32 @@ public class PluginLifecycleTests
     private sealed class ThirdPlugin(List<string> order) : IThirdPlugin, IInitializable
     {
         public void OnStart() => order.Add("Third");
+    }
+
+    private sealed record EqualPlugin(List<string> Order)
+        : IFirstPlugin,
+            IThirdPlugin,
+            IInitializable
+    {
+        public void OnStart() => Order.Add("Equal");
+    }
+
+    private sealed class DisposableLogger : ILogger, IDisposable
+    {
+        public bool IsDisposed { get; private set; }
+
+        public void Write() => ObjectDisposedException.ThrowIf(IsDisposed, this);
+
+        public void Dispose() => IsDisposed = true;
+    }
+
+    private sealed class InterfaceLoggerUser(ILogger logger) : IFirstPlugin, IDisposable
+    {
+        public void Dispose() => logger.Write();
+    }
+
+    private sealed class LoggerUser(ILogger logger) : IDisposable
+    {
+        public void Dispose() => logger.Write();
     }
 }

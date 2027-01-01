@@ -31,6 +31,9 @@
 - コンテナの `Remove` に子ではないノードを渡すと、そのノードの `Parent` が外れる不具合を修正しました (#177)
 - `Use<TPlugin, TImpl>()` や `Use<TPlugin>(instance)` で実装とは別の型として登録したプラグインの、`IInitializable.OnStart` と `IUpdatable.OnUpdate` が呼ばれない不具合を修正しました
     - 実装が `IDisposable` の場合、`Use<TPlugin>(instance)` で渡したインスタンスの `Dispose` も、アプリの終了時に呼ばれるようになります
+    - `Use<TPlugin, TImpl>()` で登録したプラグインは、`IInitializable`・`IUpdatable`・`IDisposable` のいずれかを実装していれば、ゲーム開始時に生成されるようになります
+    - `OnStart` や `OnUpdate` を自分で呼んで不具合を避けていた場合は、2回呼ばれるようになるため、その呼び出しを消してください
+- `Use(instance)` で渡したインスタンスが、それを使うほかのプラグインより先に `Dispose` されることがある不具合を修正しました。渡したインスタンスは、ほかのプラグインのあとに `Dispose` されます
 - 同じプラグインを重ねて `Use` すると、`OnStart` や `OnUpdate` が登録した回数だけ呼ばれる不具合を修正しました
 
 ### Promete.ImGui

@@ -243,8 +243,10 @@ public class SettingsScene(GameSettings settings, Keyboard keyboard) : Scene
 実行順に依存する処理は、1つのプラグインにまとめるのが安全です。
 
 :::caution
-v2.4 以前では、`Use<TPlugin, TImpl>()` や `Use<TPlugin>(instance)` で実装とは別の型として登録すると、特別なインターフェイスを実装していても `OnStart` や `OnUpdate` が呼び出されません。v2.4 以前で `OnStart` や `OnUpdate` を使うプラグインは、`Use<T>()` で登録してください。
+v2.4 以前では、`Use<TPlugin, TImpl>()` や `Use<TPlugin>(instance)` で実装とは別の型として登録すると、特別なインターフェイスを実装していても `OnStart` や `OnUpdate` が呼び出されません。`Use<TPlugin>(instance)` では、`Dispose` も呼び出されません。v2.4 以前で特別なインターフェイスを使うプラグインは、`Use<T>()` で登録してください。
 :::
+
+同じ型を2回以上 `Use` した場合、`OnStart` や `OnUpdate` が呼び出されるのは、`GetPlugin` で取り出せる最後の登録だけです。呼び出される順番は、その型を最初に `Use` した位置のままです (v2.5~)。
 
 ## 特別なインターフェイス
 
@@ -295,3 +297,6 @@ public class TestPlugin : IDisposable
     }
 }
 ```
+
+`Use(instance)` で渡したインスタンスも、ゲーム終了時にエンジンが破棄します。自分で `Dispose` を呼んだり、ゲーム終了後に使い続けたりしないでください。ほかのプラグインの `Dispose` から使えるように、渡したインスタンスは最後に破棄されます (v2.5~)。
+そのため、渡したインスタンスの `Dispose` の中では、`GetPlugin` でほかのプラグインを取得できません。
